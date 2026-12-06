@@ -23,6 +23,9 @@
 
 **实测**：4K HEVC 44 分钟剧集，24 张缩略图 8 秒左右（3 线程 + 只解码关键帧），单张成品图 1–2 秒。
 
+**镜像体积**：基于 Alpine，约 310 MB（Debian 版同样功能要 850 MB——Debian 的 ffmpeg 会通过
+libplacebo 拖进 mesa + LLVM 约 210 MB，而截图完全用不到那些）。
+
 ---
 
 ## 快速开始
@@ -79,8 +82,8 @@ docker compose up -d --build
 |---|---|
 | 镜像地址 | `ghcr.io/cabbage1016/shotsvc` |
 | 架构 | `linux/amd64`、`linux/arm64` |
-| 体积 | 约 850 MB 未压缩（拉取时压缩传输约 300 MB） |
-| 内置 | ffmpeg 7.x、libass、Flask、waitress、文泉驿字体 |
+| 体积 | 约 310 MB 未压缩（拉取时约 120 MB） |
+| 内置 | Alpine + Python 3.12、ffmpeg 7.x、libass、Flask、waitress、文泉驿正黑 |
 
 可用标签：
 

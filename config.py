@@ -25,7 +25,27 @@ def _bool(name, default=False):
 # ---------- 路径 ----------
 DATA_DIR = Path(_env("DATA_DIR", "/data")).resolve()
 CACHE_DIR = Path(_env("CACHE_DIR", str(DATA_DIR / "cache"))).resolve()
-FONTS_DIR = Path(_env("FONTS_DIR", "/usr/share/fonts/truetype/wqy"))
+
+_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/wqy",     # Debian / Ubuntu
+    "/usr/share/fonts/wqy-zenhei",       # Alpine
+    "/usr/share/fonts/wqy-microhei",     # Alpine
+    "/usr/share/fonts/opentype/noto",    # Noto CJK
+]
+
+
+def _detect_fonts_dir():
+    env = _env("FONTS_DIR")
+    if env:
+        return Path(env)
+    for cand in _FONT_CANDIDATES:
+        p = Path(cand)
+        if p.is_dir() and any(p.glob("*.tt*")):
+            return p
+    return Path("/usr/share/fonts")
+
+
+FONTS_DIR = _detect_fonts_dir()
 
 _raw_dirs = _env("DOWNLOAD_DIRS") or _env("DOWNLOAD_DIR") or "/downloads"
 DOWNLOAD_DIRS = []
@@ -48,7 +68,7 @@ THUMB_WORKERS = max(1, _int("THUMB_WORKERS", 3))
 THUMB_WIDTH = max(80, _int("THUMB_WIDTH", 320))
 SHOT_WIDTH = max(320, _int("SHOT_WIDTH", 1920))
 SHOT_QUALITY = min(31, max(1, _int("SHOT_QUALITY", 2)))
-SUBTITLE_FONT = _env("SUBTITLE_FONT", "WenQuanYi Micro Hei")
+SUBTITLE_FONT = _env("SUBTITLE_FONT", "WenQuanYi Zen Hei")
 SUBTITLE_FONT_SIZE = _int("SUBTITLE_FONT_SIZE", 20)
 DEFAULT_SHOT_COUNT = max(1, _int("DEFAULT_SHOT_COUNT", 3))
 

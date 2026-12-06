@@ -1,17 +1,16 @@
-FROM python:3.12-slim
+FROM python:3.12-alpine
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
-    DEBIAN_FRONTEND=noninteractive \
     TZ=Asia/Shanghai
 
-# ffmpeg（含 libass）+ 中文字体，缺一不可
-RUN apt-get update && apt-get install -y --no-install-recommends \
+# ffmpeg（Alpine 版不含 mesa/LLVM，比 Debian 版小 500MB+）
+# fontconfig + 文泉驿正黑：libass 渲染中文字幕必需
+RUN apk add --no-cache \
       ffmpeg \
       fontconfig \
-      fonts-wqy-microhei \
-      fonts-wqy-zenhei \
-    && rm -rf /var/lib/apt/lists/*
+      font-wqy-zenhei \
+    && fc-cache -f > /dev/null
 
 WORKDIR /app
 

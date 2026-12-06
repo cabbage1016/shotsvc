@@ -131,8 +131,11 @@ def snap_to_cue(cues, t, tolerance=60.0):
 def _subtitle_filter(link, si):
     style = ("force_style='FontName=%s,Fontsize=%d,Outline=2,Shadow=0.8,MarginV=30'"
              % (config.SUBTITLE_FONT, config.SUBTITLE_FONT_SIZE))
-    return ("subtitles=%s:si=%d:fontsdir=%s:%s,scale='min(%d,iw)':-2"
-            % (link, si, config.FONTS_DIR, style, config.SHOT_WIDTH))
+    fonts = ""
+    if config.FONTS_DIR and config.FONTS_DIR.is_dir():
+        fonts = ":fontsdir=%s" % config.FONTS_DIR
+    return ("subtitles=%s:si=%d%s:%s,scale='min(%d,iw)':-2"
+            % (link, si, fonts, style, config.SHOT_WIDTH))
 
 
 def make_shot(path, t, si=None):
