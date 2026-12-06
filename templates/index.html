@@ -186,12 +186,15 @@ async function pick(path, el){
 
   const sel = document.getElementById('subSel');
   sel.innerHTML = '<option value="-1">无字幕</option>' + (p.subs||[]).map(s=>{
-    const label = `${s.lang||'?'}${s.title?' · '+s.title:''}${s.text?'':'（图形字幕，不支持）'}`;
-    return `<option value="${s.si}" ${s.text?'':'disabled'}>${label}</option>`;
+    const kind = s.text ? '' : (s.image ? '（图形字幕）' : '');
+    const label = `${s.lang||'?'}${s.title?' · '+s.title:''}${kind}`;
+    return `<option value="${s.si}">${label}</option>`;
   }).join('');
   const zh = (p.subs||[]).find(s=>s.text && /^(chi|zho|zh)/i.test(s.lang||''));
   const firstText = (p.subs||[]).find(s=>s.text);
-  if(zh) sel.value = zh.si; else if(firstText) sel.value = firstText.si;
+  if(zh) sel.value = zh.si;
+  else if(firstText) sel.value = firstText.si;
+  else if((p.subs||[]).length) sel.value = p.subs[0].si;
 
   document.getElementById('results').innerHTML = '';
   document.getElementById('thumbCard').style.display='block';

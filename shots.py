@@ -2,6 +2,7 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
@@ -11,9 +12,16 @@ import config
 
 VIDEO_EXTS = {
     ".mkv", ".mp4", ".avi", ".ts", ".m4v", ".mov", ".wmv",
-    ".flv", ".webm", ".mpg", ".mpeg", ".rmvb", ".iso",
+    ".flv", ".webm", ".mpg", ".mpeg", ".rmvb",
+    ".m2ts", ".mts", ".m2t",           # 蓝光原盘 BDMV/STREAM
 }
 TEXT_SUB_CODECS = {"subrip", "ass", "ssa", "mov_text", "webvtt", "text"}
+IMAGE_SUB_CODECS = {"hdmv_pgs_subtitle", "dvd_subtitle", "dvb_subtitle"}
+
+# 图形字幕里，只有体积够大的包才是真正的字幕画面（小包是 epoch/clear 控制包）
+IMAGE_CUE_MIN_BYTES = 800
+# 图形字幕出现时刻相对 cue 起点的偏移，太靠前会截到还没显示的画面
+IMAGE_CUE_OFFSET = 1.5
 
 
 def human_size(n):
@@ -71,6 +79,7 @@ def probe(path):
             "lang": tags.get("language", ""),
             "title": tags.get("title", ""),
             "text": codec in TEXT_SUB_CODECS,
+            "image": codec in IMAGE_SUB_CODECS,
         })
 
     return {
@@ -99,32 +108,105 @@ def _ffmpeg_link(path, fid):
     return str(link)
 
 
-def cue_starts(path, si):
+def cue_starts(path, si, image=False):
+    """返回该字幕轨的可见时间点。
+
+    文本字幕每条包就是一个 cue；图形字幕（PGS）里除了真正的画面包，
+    还混着 epoch/clear 控制包，靠包体积把控制包滤掉。
+    """
     rc, out, _ = run(["ffprobe", "-v", "error", "-select_streams", "s:%d" % si,
-                      "-show_entries", "packet=pts_time", "-of", "csv=p=0", str(path)])
+                      "-show_entries", "packet=pts_time,size",
+                      "-of", "csv=p=0", str(path)])
     times = []
     for line in out.splitlines():
-        line = line.strip().strip(",")
-        if not line:
+        parts = line.strip().split(",")
+        if not parts or not parts[0]:
             continue
         try:
-            times.append(float(line))
+            t = float(parts[0])
         except ValueError:
             continue
+        if image:
+            try:
+                size = int(parts[1])
+            except (IndexError, ValueError):
+                size = 0
+            if size < IMAGE_CUE_MIN_BYTES:
+                continue
+        times.append(t)
     return sorted(times)
 
 
-def snap_to_cue(cues, t, tolerance=60.0):
+def image_cue_intervals(path, si, around=None, span=150):
+    """图形字幕的可见区间 [(start, end), ...]。
+
+    PGS 把每条字幕拆成若干包：体积大的那包是画面，随后的包是清除。
+    只有取在「画面包 → 清除包」之间，截图里才会出现字幕。
+
+    around 给定中心时间时只扫描该点前后 span 秒，70GB 原盘上能省掉整片扫描。
+    """
+    cmd = ["ffprobe", "-v", "error"]
+    if around is not None:
+        lo = max(0.0, around - span)
+        cmd += ["-read_intervals", "%.1f%%%.1f" % (lo, around + span)]
+    cmd += ["-select_streams", "s:%d" % si,
+            "-show_entries", "packet=pts_time,size",
+            "-of", "csv=p=0", str(path)]
+    rc, out, _ = run(cmd)
+    pkts = []
+    for line in out.splitlines():
+        parts = line.strip().split(",")
+        if not parts or not parts[0]:
+            continue
+        try:
+            pkts.append((float(parts[0]), int(parts[1] or 0)))
+        except (ValueError, IndexError):
+            continue
+    pkts.sort()
+
+    cues = []
+    for i, (t, size) in enumerate(pkts):
+        if size < IMAGE_CUE_MIN_BYTES:
+            continue
+        # 显示集后面紧跟的几字节小包只是「结束标记」，真正的清除包要晚 0.5s 以上
+        end = t + 2.0
+        for t2, size2 in pkts[i + 1:]:
+            if t2 - t < 0.5:
+                continue
+            if size2 >= IMAGE_CUE_MIN_BYTES:
+                end = t2
+                break
+            if size2 <= 64:
+                end = t2
+                break
+        cues.append((t, min(end, t + 6.0)))
+    return cues
+
+
+def snap_to_image_cue(cues, t, tolerance=60.0):
+    """把时间点落到某条图形字幕的显示区间中点。"""
+    if not cues:
+        return round(t, 2)
+    for start, end in cues:
+        if start <= t <= end:
+            return round((start + end) / 2, 2)
+    best = min(cues, key=lambda c: abs(c[0] - t))
+    if abs(best[0] - t) <= tolerance:
+        return round((best[0] + best[1]) / 2, 2)
+    return round(t, 2)
+
+
+def snap_to_cue(cues, t, tolerance=60.0, offset=0.4):
     """把时间点吸附到最近一条字幕，保证画面里有台词。"""
     if not cues:
         return round(t, 2)
     for i, start in enumerate(cues):
         end = cues[i + 1] - 0.05 if i + 1 < len(cues) else start + 3.0
         if start <= t <= end:
-            return round(start + 0.4, 2)
+            return round(min(start + offset, end), 2)
     best = min(cues, key=lambda s: abs(s - t))
     if abs(best - t) <= tolerance:
-        return round(best + 0.4, 2)
+        return round(best + offset, 2)
     return round(t, 2)
 
 
@@ -138,7 +220,35 @@ def _subtitle_filter(link, si):
             % (link, si, fonts, style, config.SHOT_WIDTH))
 
 
-def make_shot(path, t, si=None):
+def _image_shot(path, t, si, width, height, out):
+    """图形字幕（PGS/VobSub）截图。
+
+    PGS 是分段显示的位图，直接 -ss 到目标时刻经常丢字幕（seek 会跳过显示包）。
+    所以从 t-8s 开始连续解码 10 秒，按 1fps 采样，再挑出离 t 最近的那一帧。
+    """
+    start = max(0.0, t - 8.0)
+    graph = ("[0:s:%d]scale=%d:%d[sub];[0:v:0][sub]overlay,"
+             "fps=1,scale='min(%d,iw)':-2"
+             % (si, width, height, config.SHOT_WIDTH))
+
+    tmpdir = tempfile.mkdtemp(prefix="svc_frames_")
+    try:
+        pattern = os.path.join(tmpdir, "f_%02d.jpg")
+        cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % start, "-i", path,
+               "-t", "10", "-filter_complex", graph,
+               "-q:v", str(config.SHOT_QUALITY), "-y", pattern]
+        rc, _, err = run(cmd, timeout=300)
+        files = sorted(Path(tmpdir).glob("f_*.jpg"))
+        if rc != 0 or not files:
+            raise RuntimeError((err.strip() or "图形字幕截图失败")[-400:])
+        idx = int(round(t - start))
+        pick = files[min(idx, len(files) - 1)]
+        shutil.move(str(pick), str(out))
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def make_shot(path, t, si=None, image_sub=False, video_size=None):
     fid = file_id(path)
     outdir = Path(config.CACHE_DIR) / "shots" / fid
     outdir.mkdir(parents=True, exist_ok=True)
@@ -147,18 +257,26 @@ def make_shot(path, t, si=None):
     out = outdir / name
     link = _ffmpeg_link(path, fid)
 
-    if si is not None:
+    if si is not None and image_sub:
+        width, height = video_size or (config.SHOT_WIDTH, int(config.SHOT_WIDTH * 9 / 16))
+        _image_shot(link, t, si, width, height, out)
+    elif si is not None:
         cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-copyts", "-i", link,
                "-frames:v", "1", "-vf", _subtitle_filter(link, si),
                "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
+        rc, _, err = run(cmd)
+        if rc != 0 or not out.exists():
+            raise RuntimeError((err.strip() or "截图失败")[-400:])
     else:
         cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-i", link,
                "-frames:v", "1", "-vf", "scale='min(%d,iw)':-2" % config.SHOT_WIDTH,
                "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
+        rc, _, err = run(cmd)
+        if rc != 0 or not out.exists():
+            raise RuntimeError((err.strip() or "截图失败")[-400:])
 
-    rc, _, err = run(cmd)
-    if rc != 0 or not out.exists():
-        raise RuntimeError((err.strip() or "截图失败")[-400:])
+    if not out.exists():
+        raise RuntimeError("截图失败")
 
     return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t,
             "size": out.stat().st_size, "has_sub": si is not None}

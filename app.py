@@ -146,15 +146,42 @@ def api_files():
                     "size_h": shots.human_size(st.st_size),
                     "mtime": st.st_mtime,
                 })
+    # BDMV/STREAM 里有几十个 m2ts（主片 + 花絮 + 菜单），只保留体积最大的主片
+    m2ts_ext = (".m2ts", ".mts", ".m2t")
+    biggest = {}
+    for item in out:
+        if item["name"].lower().endswith(m2ts_ext):
+            folder = os.path.dirname(item["path"])
+            if folder not in biggest or item["size"] > biggest[folder]["size"]:
+                biggest[folder] = item
+    out = [item for item in out
+           if not item["name"].lower().endswith(m2ts_ext)
+           or biggest.get(os.path.dirname(item["path"])) is item]
+
     out.sort(key=lambda x: -x["mtime"])
     return jsonify(files=out)
+
+
+_probe_cache = {}
+
+
+def cached_probe(real):
+    """按「路径 + 体积 + mtime」缓存 probe 结果。"""
+    st = os.stat(real)
+    key = (str(real), st.st_size, int(st.st_mtime))
+    if key not in _probe_cache:
+        if len(_probe_cache) > 64:
+            _probe_cache.clear()
+        _probe_cache[key] = shots.probe(real)
+    return _probe_cache[key]
 
 
 @app.route("/api/probe")
 @login_required
 def api_probe():
     real = resolve_video(request.args.get("path"))
-    return jsonify(shots.probe(real))
+    info = cached_probe(real)
+    return jsonify(info)
 
 
 @app.route("/api/thumbs", methods=["POST"])
@@ -182,8 +209,12 @@ def api_shot():
         t = float(body.get("time") or 0)
     except (TypeError, ValueError):
         return jsonify(error="时间格式不对"), 400
+    info = cached_probe(real)
+    sub = next((x for x in info["subs"] if x["si"] == si), None) if si is not None else None
+    image = bool(sub and sub.get("image"))
     try:
-        return jsonify(shots.make_shot(real, t, si))
+        return jsonify(shots.make_shot(real, t, si, image_sub=image,
+                                       video_size=(info.get("width"), info.get("height"))))
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
 
@@ -198,18 +229,32 @@ def api_auto():
     n = int(body.get("n") or config.DEFAULT_SHOT_COUNT)
     n = max(1, min(20, n))
 
-    info = shots.probe(real)
+    info = cached_probe(real)
     duration = info["duration"]
-    cues = shots.cue_starts(real, si) if si is not None else []
+    sub = next((x for x in info["subs"] if x["si"] == si), None) if si is not None else None
+    image = bool(sub and sub.get("image"))
+    if image:
+        plain_cues = []
+    else:
+        plain_cues = shots.cue_starts(real, si) if si is not None else []
+    size = (info.get("width"), info.get("height"))
     made = []
+    cue_total = 0
     try:
         for i in range(1, n + 1):
             target = duration * i / (n + 1)
-            t = shots.snap_to_cue(cues, target) if cues else round(target, 2)
-            made.append(shots.make_shot(real, t, si))
+            if image:
+                # 图形字幕只扫目标点附近，70GB 原盘整片读一次要一分钟
+                cues = shots.image_cue_intervals(real, si, around=target) if si is not None else []
+                cue_total += len(cues)
+                t = shots.snap_to_image_cue(cues, target) if cues else round(target, 2)
+            else:
+                t = shots.snap_to_cue(plain_cues, target) if plain_cues else round(target, 2)
+            made.append(shots.make_shot(real, t, si, image_sub=image, video_size=size))
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
-    return jsonify(shots=made, cue_count=len(cues), duration=duration)
+    return jsonify(shots=made, cue_count=cue_total if image else len(plain_cues),
+                   duration=duration, image_sub=image)
 
 
 @app.route("/api/zip", methods=["POST"])
