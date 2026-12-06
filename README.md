@@ -49,20 +49,40 @@ docker run -d --name shotsvc --restart unless-stopped \
 
 ### 方式二：Docker Compose
 
-```bash
-git clone https://github.com/cabbage1016/shotsvc.git
-cd shotsvc
-cp .env.example .env
+不需要 clone 仓库，把下面内容存成 `compose.yaml` 就行：
 
-# 至少改这两个：
-#   DOWNLOADS_PATH  宿主机下载目录
-#   SHOTS_PASSWORD  访问密码（留空则首次启动自动生成）
-vi .env
-
-docker compose pull          # 拉现成镜像
-docker compose up -d
-docker compose logs -f       # 首次启动会打印自动生成的密码
+```yaml
+services:
+  shotsvc:
+    image: ghcr.io/cabbage1016/shotsvc:latest
+    container_name: shotsvc
+    restart: unless-stopped
+    ports:
+      - "38473:8080"
+    environment:
+      TZ: Asia/Shanghai
+      # 留空 = 首次启动自动生成，用 docker compose logs 查看
+      SHOTS_PASSWORD: "换成你自己的密码"
+      DOWNLOAD_DIRS: /downloads
+    volumes:
+      # 冒号左边改成你自己的下载目录，ro 表示容器只读
+      - /srv/qbittorrent/downloads:/downloads:ro
+      - ./data:/data
 ```
+
+```bash
+mkdir -p shotsvc && cd shotsvc
+vi compose.yaml          # 粘上面内容，改两个地方：密码、下载目录
+
+docker compose up -d
+docker compose logs -f   # 看启动日志（含自动生成的密码）
+```
+
+就这两步，浏览器打开 `http://<服务器IP>:38473/`。
+
+> 想固定版本把 `latest` 换成 `:2.1.0`；想一起跑 qB 和 Vertex，可以在同一个 `compose.yaml` 里加服务，用容器名互联。
+>
+> 仓库里那份 `docker-compose.yml` 支持 `.env` 变量（`DOWNLOADS_PATH`、`WEB_PORT` 等），适合 clone 下来长期维护的场景；上面这份是给“只想跑起来”的人准备的最小配置。
 
 ### 方式三：从源码构建
 
