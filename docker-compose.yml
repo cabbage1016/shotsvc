@@ -1,7 +1,8 @@
 services:
   shotsvc:
+    # 默认拉现成镜像；想用本地代码构建就加 --build
+    image: ${SHOTSVC_IMAGE:-ghcr.io/cabbage1016/shotsvc:latest}
     build: .
-    image: shotsvc:latest
     container_name: shotsvc
     restart: unless-stopped
     ports:

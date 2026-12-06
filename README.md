@@ -27,7 +27,24 @@
 
 ## 快速开始
 
-### Docker Compose（推荐）
+两种方式，**不需要 clone 代码**也能跑。
+
+### 方式一：直接用现成镜像（推荐）
+
+镜像已发布在 GitHub Container Registry，支持 `linux/amd64` 和 `linux/arm64`（树莓派 / ARM 小主机可用）：
+
+```bash
+docker run -d --name shotsvc --restart unless-stopped \
+  -p 38473:8080 \
+  -e SHOTS_PASSWORD=你的密码 \
+  -v /path/to/downloads:/downloads:ro \
+  -v shotsvc-data:/data \
+  ghcr.io/cabbage1016/shotsvc:latest
+```
+
+打开 `http://<服务器IP>:38473/` 即可。
+
+### 方式二：Docker Compose
 
 ```bash
 git clone https://github.com/cabbage1016/shotsvc.git
@@ -39,24 +56,61 @@ cp .env.example .env
 #   SHOTS_PASSWORD  访问密码（留空则首次启动自动生成）
 vi .env
 
-docker compose up -d --build
-docker compose logs -f        # 首次启动会打印自动生成的密码
+docker compose pull          # 拉现成镜像
+docker compose up -d
+docker compose logs -f       # 首次启动会打印自动生成的密码
 ```
 
-浏览器打开 `http://<服务器IP>:38473/`。
+### 方式三：从源码构建
 
-### docker run
+改过代码、或想自己编译一份时：
 
 ```bash
-docker build -t shotsvc:latest .
+git clone https://github.com/cabbage1016/shotsvc.git
+cd shotsvc
+docker compose up -d --build
+```
 
+首次构建约 2–3 分钟（要装 ffmpeg 和中文字体）。
+
+### 镜像说明
+
+| 项目 | 值 |
+|---|---|
+| 镜像地址 | `ghcr.io/cabbage1016/shotsvc` |
+| 架构 | `linux/amd64`、`linux/arm64` |
+| 体积 | 约 850 MB 未压缩（拉取时压缩传输约 300 MB） |
+| 内置 | ffmpeg 7.x、libass、Flask、waitress、文泉驿字体 |
+
+可用标签：
+
+| 标签 | 含义 |
+|---|---|
+| `latest` | main 分支最新构建 |
+| `main` | 同上，按分支名 |
+| `v2.0.0` / `2.0` / `2` | 版本号（打 `v*` tag 时生成） |
+| `sha-6907c1e` | 对应 commit，适合锁版本 |
+
+固定版本更稳（避免自动升级引入变化）：
+
+```bash
 docker run -d --name shotsvc --restart unless-stopped \
   -p 38473:8080 \
   -e SHOTS_PASSWORD=你的密码 \
-  -v /srv/qbittorrent/downloads:/downloads:ro \
-  -v /srv/shotsvc-data:/data \
-  shotsvc:latest
+  -v /path/to/downloads:/downloads:ro \
+  -v shotsvc-data:/data \
+  ghcr.io/cabbage1016/shotsvc:v2.0.0
 ```
+
+升级：
+
+```bash
+docker compose pull && docker compose up -d
+# 或
+docker pull ghcr.io/cabbage1016/shotsvc:latest && docker restart shotsvc
+```
+
+> 如果 `docker pull` 报 `denied`，说明包还是私有的：到仓库右侧 **Packages → shotsvc → Package settings → Change visibility → Public** 改一下就好（只需一次）。
 
 不传 `SHOTS_PASSWORD` 时会自动生成，密码写在容器内 `/data/password`，启动日志里也会打印一次。
 
@@ -169,13 +223,49 @@ A self-hosted screenshot tool for PT uploaders. Pick a video in the browser, bro
 thumbnail timeline, click to generate a 1920px screenshot with subtitles burned in.
 Auto mode picks moments where a subtitle is actually displayed.
 
+Run the prebuilt image (no clone needed, amd64 + arm64):
+
 ```bash
-cp .env.example .env      # set DOWNLOADS_PATH and SHOTS_PASSWORD
-docker compose up -d --build
+docker run -d --name shotsvc --restart unless-stopped \
+  -p 38473:8080 \
+  -e SHOTS_PASSWORD=your-password \
+  -v /path/to/downloads:/downloads:ro \
+  -v shotsvc-data:/data \
+  ghcr.io/cabbage1016/shotsvc:latest
 ```
+
+Or build from source with `docker compose up -d --build`.
 
 Open `http://<host>:38473/`. If `SHOTS_PASSWORD` is empty, a random password is
 generated on first start, saved to `/data/password` and printed in the container log.
+
+Images are published to GHCR automatically by `.github/workflows/docker.yml`
+on every push to `main` (`latest`) and on `v*` tags (semver tags).
+
+---
+
+## 维护者：发布与更新镜像
+
+镜像由 GitHub Actions 自动构建，不需要本地打包。
+
+| 操作 | 结果 |
+|---|---|
+| push 到 `main` | 构建并推送 `latest`、`main`、`sha-xxxxxxx` |
+| 打 tag `v2.0.1` 后 push | 额外推送 `v2.0.1`、`2.0`、`2` |
+| 提交 PR | 只构建验证，不推送 |
+
+发版流程：
+
+```bash
+git tag v2.0.1
+git push origin v2.0.1
+```
+
+工作流定义见 `.github/workflows/docker.yml`，多架构构建用 QEMU + Buildx，
+并用 GitHub Actions 缓存加速（第二次构建约 1 分钟）。
+
+**首次发布后要手动改一次可见性**：仓库页 → Packages → shotsvc → Package settings
+→ Change visibility → Public，否则别人 `docker pull` 会 403。
 
 ---
 
