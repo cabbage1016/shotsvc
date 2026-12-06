@@ -1,0 +1,26 @@
+services:
+  shotsvc:
+    build: .
+    image: shotsvc:latest
+    container_name: shotsvc
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-38473}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 首个目录即默认目录；多个目录用冒号分隔，需要分别挂载进来
+      DOWNLOAD_DIRS: ${DOWNLOAD_DIRS:-/downloads}
+      # 留空则首次启动自动生成，并写入 /data/password
+      SHOTS_PASSWORD: ${SHOTS_PASSWORD:-}
+      # 可选：界面右上角挂一个 qBittorrent 快捷入口
+      QB_URL: ${QB_URL:-}
+      THUMB_COUNT: ${THUMB_COUNT:-24}
+      THUMB_WORKERS: ${THUMB_WORKERS:-3}
+      SHOT_WIDTH: ${SHOT_WIDTH:-1920}
+      DEFAULT_SHOT_COUNT: ${DEFAULT_SHOT_COUNT:-3}
+      LOGIN_MAX_FAILS: ${LOGIN_MAX_FAILS:-5}
+      LOGIN_LOCK_SECONDS: ${LOGIN_LOCK_SECONDS:-60}
+    volumes:
+      # 只读挂载下载目录：容器删不了你的种子文件
+      - ${DOWNLOADS_PATH:-/srv/qbittorrent/downloads}:/downloads:ro
+      - ${DATA_PATH:-./data}:/data

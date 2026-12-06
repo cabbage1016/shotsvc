@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ app_name }}</title>
+<style>
+  :root{
+    --bg:#12151a;--panel:#1a1f27;--line:#2a3140;--fg:#e6eaf2;
+    --muted:#8b97ab;--accent:#4da3ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+       font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+  header{display:flex;align-items:center;gap:10px;padding:12px 18px;
+         border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:15px;margin:0;font-weight:600}
+  header .sp{flex:1}
+  a{color:var(--accent);text-decoration:none}
+  main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 49px)}
+  #side{border-right:1px solid var(--line);overflow:auto;padding:12px}
+  #side input{width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--line);
+              background:#0e1116;color:var(--fg);margin-bottom:10px}
+  .file{padding:8px 10px;border-radius:6px;cursor:pointer;border:1px solid transparent}
+  .file:hover{background:#20262f}
+  .file.active{background:#1e2a3a;border-color:var(--accent)}
+  .file .n{font-size:13px;word-break:break-all}
+  .file .m{color:var(--muted);font-size:12px;margin-top:2px}
+  #content{overflow:auto;padding:16px 20px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+        padding:14px 16px;margin-bottom:14px}
+  .meta{color:var(--muted);font-size:13px}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  select,input[type=number]{background:#0e1116;color:var(--fg);
+        border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+  button{background:var(--accent);color:#06121f;border:0;border-radius:6px;
+         padding:8px 14px;font-weight:600;cursor:pointer}
+  button.ghost{background:#232b36;color:var(--fg);font-weight:500}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  #strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;min-height:80px}
+  #strip img{height:76px;border-radius:3px;cursor:pointer;opacity:.75;
+             border:2px solid transparent;flex:0 0 auto}
+  #strip img:hover{opacity:1}
+  #strip img.sel{border-color:var(--accent);opacity:1}
+  #results{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  .shot{background:#0e1116;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .shot img{width:100%;display:block}
+  .shot .b{padding:8px 10px;display:flex;justify-content:space-between;
+           align-items:center;font-size:12px;color:var(--muted)}
+  .empty{color:var(--muted);padding:30px;text-align:center}
+  .tag{display:inline-block;background:#232b36;border-radius:4px;padding:1px 6px;
+       font-size:12px;color:var(--muted);margin-right:6px}
+  #toast{position:fixed;right:18px;bottom:18px;background:#232b36;border:1px solid var(--line);
+         padding:10px 14px;border-radius:6px;display:none;max-width:420px}
+  footer{color:var(--muted);font-size:12px;padding:8px 20px;border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <h1>{{ app_name }}</h1>
+  <span class="tag" id="verTag">v{{ version }}</span>
+  <span class="tag" id="rootTag"></span>
+  <span class="sp"></span>
+  <span class="tag" id="qbTag" style="display:none"></span>
+  <a href="/logout">退出</a>
+</header>
+
+<main>
+  <div id="side">
+    <input id="q" placeholder="搜索文件名…">
+    <div id="files"></div>
+  </div>
+
+  <div id="content">
+    <div class="card" id="panel" style="display:none">
+      <div id="fname" style="font-weight:600"></div>
+      <div class="meta" id="fmeta" style="margin-top:6px"></div>
+      <div class="row">
+        <select id="subSel"></select>
+        <label class="meta">张数
+          <select id="nSel" style="width:70px">
+            <option>1</option><option selected>3</option><option>4</option><option>5</option>
+          </select>
+        </label>
+        <button id="btnAuto">自动出图（吸附台词）</button>
+        <button id="btnZip" class="ghost">打包 zip</button>
+        <button id="btnRefresh" class="ghost" title="重新抽缩略图">重抽缩略图</button>
+      </div>
+      <div class="row">
+        <input id="tInput" type="number" step="0.1" min="0" style="width:110px" placeholder="秒">
+        <span class="meta" id="tHuman">--:--:--</span>
+        <button id="btnAt" class="ghost">按此时间出图</button>
+      </div>
+    </div>
+
+    <div class="card" id="thumbCard" style="display:none">
+      <div class="meta" style="margin-bottom:8px">缩略图时间轴（点击选点）</div>
+      <div id="strip"></div>
+    </div>
+
+    <div id="results"></div>
+    <div class="empty" id="hint">从左侧选一个视频开始</div>
+  </div>
+</main>
+
+<footer>
+  截图生成在服务端缓存目录，点击缩略图预览图上的「下载」保存单张，或「打包 zip」一次取全部。
+</footer>
+<div id="toast"></div>
+
+<script>
+let cur = null;
+
+function toast(msg, ms=3600){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.style.display='block';
+  clearTimeout(t._h); t._h = setTimeout(()=>t.style.display='none', ms);
+}
+function hhmmss(s){
+  s = Math.max(0, Math.round(s));
+  return [Math.floor(s/3600), Math.floor(s%3600/60), s%60]
+    .map(v=>String(v).padStart(2,'0')).join(':');
+}
+async function api(path, opts){
+  const r = await fetch(path, opts);
+  if(r.status === 401){ location.href = '/login'; throw new Error('未登录'); }
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
+  return j;
+}
+
+async function boot(){
+  try{
+    const info = await api('/api/info');
+    document.getElementById('rootTag').textContent =
+      info.roots.length > 1 ? (info.roots.length + ' 个目录') : info.roots[0];
+    document.getElementById('rootTag').title = info.roots.join('\n');
+    if(info.qb_url){
+      const q = document.getElementById('qbTag');
+      q.style.display='inline-block';
+      q.innerHTML = '<a href="'+info.qb_url+'" target="_blank">qBittorrent</a>';
+    }
+    document.getElementById('nSel').value = info.default_shots;
+    loadFiles();
+  }catch(e){ toast('初始化失败：'+e.message); }
+}
+
+async function loadFiles(){
+  const j = await api('/api/files');
+  window.allFiles = j.files || [];
+  renderFiles();
+}
+function renderFiles(){
+  const q = document.getElementById('q').value.trim().toLowerCase();
+  const box = document.getElementById('files');
+  const list = (window.allFiles||[]).filter(f => !q || f.name.toLowerCase().includes(q));
+  box.innerHTML = list.map(f =>
+    `<div class="file" data-path="${encodeURIComponent(f.path)}">
+       <div class="n">${f.name}</div>
+       <div class="m">${f.size_h} · ${f.root}</div>
+     </div>`).join('') || '<div class="empty">没有匹配的视频</div>';
+  box.querySelectorAll('.file').forEach(el=>{
+    el.onclick = ()=> pick(decodeURIComponent(el.dataset.path), el);
+  });
+}
+
+async function pick(path, el){
+  document.querySelectorAll('.file').forEach(x=>x.classList.remove('active'));
+  if(el) el.classList.add('active');
+  cur = {path};
+  document.getElementById('hint').style.display='none';
+  document.getElementById('panel').style.display='block';
+  document.getElementById('fname').textContent = path.split('/').pop();
+  document.getElementById('fmeta').textContent = '读取中…';
+
+  const p = await api('/api/probe?path=' + encodeURIComponent(path));
+  cur.duration = p.duration;
+  document.getElementById('fmeta').innerHTML =
+    `<span class="tag">${(p.vcodec||'?').toUpperCase()} ${p.width}×${p.height}</span>` +
+    `<span class="tag">${p.pix_fmt||''}</span><span class="tag">${p.size_h}</span>` +
+    `<span class="tag">${hhmmss(p.duration)}</span>` +
+    `<span class="tag">字幕 ${p.subs.length} 条</span>`;
+  document.getElementById('tInput').max = p.duration;
+  document.getElementById('tInput').value = Math.round(p.duration/2);
+  document.getElementById('tHuman').textContent = hhmmss(p.duration/2);
+
+  const sel = document.getElementById('subSel');
+  sel.innerHTML = '<option value="-1">无字幕</option>' + (p.subs||[]).map(s=>{
+    const label = `${s.lang||'?'}${s.title?' · '+s.title:''}${s.text?'':'（图形字幕，不支持）'}`;
+    return `<option value="${s.si}" ${s.text?'':'disabled'}>${label}</option>`;
+  }).join('');
+  const zh = (p.subs||[]).find(s=>s.text && /^(chi|zho|zh)/i.test(s.lang||''));
+  const firstText = (p.subs||[]).find(s=>s.text);
+  if(zh) sel.value = zh.si; else if(firstText) sel.value = firstText.si;
+
+  document.getElementById('results').innerHTML = '';
+  document.getElementById('thumbCard').style.display='block';
+  await loadThumbs(false);
+}
+
+async function loadThumbs(force){
+  document.getElementById('strip').innerHTML = '<span class="meta">正在抽缩略图…（首次约 10 秒）</span>';
+  try{
+    const t = await api('/api/thumbs', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path: cur.path, force: !!force})});
+    renderStrip(t.thumbnails);
+  }catch(e){ document.getElementById('strip').textContent = '抽图失败：' + e.message; }
+}
+
+function renderStrip(items){
+  const strip = document.getElementById('strip');
+  strip.innerHTML = items.map(it=>
+    `<img src="${it.url}" data-t="${it.time}" title="${hhmmss(it.time)}" loading="lazy">`).join('');
+  strip.querySelectorAll('img').forEach(img=>{
+    img.onclick = ()=>{
+      strip.querySelectorAll('img').forEach(x=>x.classList.remove('sel'));
+      img.classList.add('sel');
+      const t = parseFloat(img.dataset.t);
+      document.getElementById('tInput').value = t;
+      document.getElementById('tHuman').textContent = hhmmss(t);
+    };
+  });
+}
+
+function subVal(){
+  const v = document.getElementById('subSel').value;
+  return v === '-1' ? null : parseInt(v);
+}
+
+function addShots(list){
+  const box = document.getElementById('results');
+  list.forEach(s=>{
+    const d = document.createElement('div');
+    d.className='shot';
+    d.innerHTML = `<a href="${s.url}" target="_blank"><img src="${s.url}"></a>
+      <div class="b"><span>${hhmmss(s.time)} · ${(s.size/1024).toFixed(0)}KB</span>
+      <a href="${s.url}" download>下载</a></div>`;
+    box.prepend(d);
+  });
+}
+
+document.getElementById('q').oninput = renderFiles;
+document.getElementById('tInput').oninput = ()=>{
+  document.getElementById('tHuman').textContent =
+    hhmmss(parseFloat(document.getElementById('tInput').value)||0);
+};
+
+document.getElementById('btnAuto').onclick = async ()=>{
+  if(!cur) return;
+  const btn = document.getElementById('btnAuto');
+  btn.disabled = true; btn.textContent = '生成中…';
+  try{
+    const j = await api('/api/auto', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path: cur.path, n: parseInt(document.getElementById('nSel').value), si: subVal()})});
+    addShots(j.shots);
+    toast(`已生成 ${j.shots.length} 张（字幕 ${j.cue_count} 条，已吸附台词）`);
+  }catch(e){ toast('失败：'+e.message); }
+  btn.disabled = false; btn.textContent = '自动出图（吸附台词）';
+};
+
+document.getElementById('btnAt').onclick = async ()=>{
+  if(!cur) return;
+  const t = parseFloat(document.getElementById('tInput').value)||0;
+  try{
+    addShots([await api('/api/shot', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path: cur.path, time: t, si: subVal()})})]);
+  }catch(e){ toast('失败：'+e.message); }
+};
+
+document.getElementById('btnRefresh').onclick = ()=>{ if(cur) loadThumbs(true); };
+
+document.getElementById('btnZip').onclick = async ()=>{
+  if(!cur) return;
+  try{
+    const r = await fetch('/api/zip', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({path: cur.path})});
+    if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
+    const b = await r.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b); a.download = 'shots.zip'; a.click();
+  }catch(e){ toast('失败：'+e.message); }
+};
+
+boot();
+</script>
+</body>
+</html>
