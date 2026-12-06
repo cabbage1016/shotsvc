@@ -6,6 +6,7 @@ import json
 import os
 import time
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from flask import (Flask, abort, jsonify, redirect, render_template, request,
@@ -240,17 +241,30 @@ def api_auto():
     size = (info.get("width"), info.get("height"))
     made = []
     cue_total = 0
-    try:
+
+    jobs = []
+    if image:
         for i in range(1, n + 1):
             target = duration * i / (n + 1)
-            if image:
-                # 图形字幕只扫目标点附近，70GB 原盘整片读一次要一分钟
-                cues = shots.image_cue_intervals(real, si, around=target) if si is not None else []
-                cue_total += len(cues)
-                t = shots.snap_to_image_cue(cues, target) if cues else round(target, 2)
-            else:
-                t = shots.snap_to_cue(plain_cues, target) if plain_cues else round(target, 2)
-            made.append(shots.make_shot(real, t, si, image_sub=image, video_size=size))
+            # 图形字幕只扫目标点附近，70GB 原盘整片读一次要一分钟
+            cues = shots.image_cue_intervals(real, si, around=target) if si is not None else []
+            cue_total += len(cues)
+            t = shots.snap_to_image_cue(cues, target) if cues else round(target, 2)
+            jobs.append(t)
+    else:
+        for i in range(1, n + 1):
+            target = duration * i / (n + 1)
+            jobs.append(shots.snap_to_cue(plain_cues, target) if plain_cues else round(target, 2))
+
+    def _shot(t):
+        return shots.make_shot(real, t, si, image_sub=image, video_size=size)
+
+    try:
+        if len(jobs) > 1:
+            with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
+                made = list(pool.map(_shot, jobs))
+        else:
+            made = [_shot(t) for t in jobs]
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
     return jsonify(shots=made, cue_count=cue_total if image else len(plain_cues),
@@ -310,6 +324,7 @@ if __name__ == "__main__":
     port = int(os.environ.get("PORT", "38473"))
     try:
         from waitress import serve
-        serve(app, host="0.0.0.0", port=port, threads=6)
+        serve(app, host="0.0.0.0", port=port, threads=8,
+              channel_timeout=900, connection_limit=200)
     except ImportError:
         app.run(host="0.0.0.0", port=port, threaded=True)

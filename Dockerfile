@@ -10,6 +10,7 @@ ENV PYTHONUNBUFFERED=1 \
 RUN apk add --no-cache \
       ffmpeg \
       fontconfig \
+      mediainfo \
       font-wqy-zenhei \
     && fc-cache -f > /dev/null
 
