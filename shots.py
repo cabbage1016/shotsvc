@@ -97,15 +97,15 @@ def probe(path):
 
 
 def _ffmpeg_link(path, fid):
-    """给 ffmpeg 一个不含空格/中文的路径，避免滤镜解析出错。"""
-    link = Path(tempfile.gettempdir()) / ("svc_%s.mkv" % fid)
-    try:
-        if link.is_symlink() or link.exists():
-            link.unlink()
-    except OSError:
-        pass
-    os.symlink(str(path), str(link))
-    return str(link)
+    """给 ffmpeg 一个不含空格/中文的路径，避免滤镜解析出错。
+
+    并发出图时多个线程会同时用同一个文件，链接名必须唯一。
+    """
+    fd, link = tempfile.mkstemp(suffix=".mkv", prefix="svc_%s_" % fid)
+    os.close(fd)
+    os.unlink(link)                      # mkstemp 先建空文件，符号链接需要目标不存在
+    os.symlink(str(path), link)
+    return link
 
 
 def cue_starts(path, si, image=False):
@@ -255,25 +255,34 @@ def make_shot(path, t, si=None, image_sub=False, video_size=None):
     tag = "sub%d" % si if si is not None else "nosub"
     name = "%07.2f_%s.jpg" % (t, tag)
     out = outdir / name
+    if out.exists():
+        return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t,
+                "size": out.stat().st_size, "has_sub": si is not None, "cached": True}
     link = _ffmpeg_link(path, fid)
 
-    if si is not None and image_sub:
-        width, height = video_size or (config.SHOT_WIDTH, int(config.SHOT_WIDTH * 9 / 16))
-        _image_shot(link, t, si, width, height, out)
-    elif si is not None:
-        cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-copyts", "-i", link,
-               "-frames:v", "1", "-vf", _subtitle_filter(link, si),
-               "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
-        rc, _, err = run(cmd)
-        if rc != 0 or not out.exists():
-            raise RuntimeError((err.strip() or "截图失败")[-400:])
-    else:
-        cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-i", link,
-               "-frames:v", "1", "-vf", "scale='min(%d,iw)':-2" % config.SHOT_WIDTH,
-               "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
-        rc, _, err = run(cmd)
-        if rc != 0 or not out.exists():
-            raise RuntimeError((err.strip() or "截图失败")[-400:])
+    try:
+        if si is not None and image_sub:
+            width, height = video_size or (config.SHOT_WIDTH, int(config.SHOT_WIDTH * 9 / 16))
+            _image_shot(link, t, si, width, height, out)
+        elif si is not None:
+            cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-copyts", "-i", link,
+                   "-frames:v", "1", "-vf", _subtitle_filter(link, si),
+                   "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
+            rc, _, err = run(cmd)
+            if rc != 0 or not out.exists():
+                raise RuntimeError((err.strip() or "截图失败")[-400:])
+        else:
+            cmd = ["ffmpeg", "-v", "error", "-ss", "%.2f" % t, "-i", link,
+                   "-frames:v", "1", "-vf", "scale='min(%d,iw)':-2" % config.SHOT_WIDTH,
+                   "-q:v", str(config.SHOT_QUALITY), "-y", str(out)]
+            rc, _, err = run(cmd)
+            if rc != 0 or not out.exists():
+                raise RuntimeError((err.strip() or "截图失败")[-400:])
+    finally:
+        try:
+            os.unlink(link)
+        except OSError:
+            pass
 
     if not out.exists():
         raise RuntimeError("截图失败")
