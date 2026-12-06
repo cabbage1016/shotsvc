@@ -4,8 +4,19 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # 纯文档改动不必重建镜像（tag push 不受 path 过滤影响）
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".gitignore"
+      - ".env.example"
   pull_request:
     branches: [main]
+    paths-ignore:
+      - "**.md"
+      - "LICENSE"
+      - ".gitignore"
+      - ".env.example"
   workflow_dispatch:
 
 env:
