@@ -274,18 +274,19 @@ on every push to `main` (`latest`) and on `v*` tags (semver tags).
 | 操作 | 结果 |
 |---|---|
 | push 到 `main` | 构建并推送 `latest`、`main`、`sha-xxxxxxx` |
-| 打 tag `v2.0.1` 后 push | 额外推送 `v2.0.1`、`2.0`、`2` |
+| 打 tag（如 `v2.2.0`）后 push | 额外推送 `2.2.0`、`v2.2.0`、`2.2`、`2` |
 | 提交 PR | 只构建验证，不推送 |
+| 只改文档（`*.md` / `LICENSE` 等） | 不触发构建 |
 
-发版流程：
+发版流程（把版本号换成你要发的）：
 
 ```bash
-git tag v2.0.1
-git push origin v2.0.1
+git tag v2.2.0
+git push origin v2.2.0
 ```
 
 工作流定义见 `.github/workflows/docker.yml`，多架构构建用 QEMU + Buildx，
-并用 GitHub Actions 缓存加速（第二次构建约 1 分钟）。
+并用 GitHub Actions 缓存加速（冷启动约 7 分钟，命中缓存约 3 分钟）。
 
 **首次发布后要手动改一次可见性**：仓库页 → Packages → shotsvc → Package settings
 → Change visibility → Public，否则别人 `docker pull` 会 403。
