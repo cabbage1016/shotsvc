@@ -38,7 +38,7 @@ libplacebo 拖进 mesa + LLVM 约 210 MB，而截图完全用不到那些）。
 
 ```bash
 docker run -d --name shotsvc --restart unless-stopped \
-  -p 38473:8080 \
+  -p 38473:38473 \
   -e SHOTS_PASSWORD=你的密码 \
   -v /path/to/downloads:/downloads:ro \
   -v shotsvc-data:/data \
@@ -58,7 +58,7 @@ services:
     container_name: shotsvc
     restart: unless-stopped
     ports:
-      - "38473:8080"
+      - "38473:38473"
     environment:
       TZ: Asia/Shanghai
       # 留空 = 首次启动自动生成，用 docker compose logs 查看
@@ -80,7 +80,7 @@ docker compose logs -f   # 看启动日志（含自动生成的密码）
 
 就这两步，浏览器打开 `http://<服务器IP>:38473/`。
 
-> 想固定版本把 `latest` 换成 `:2.1.0`；想一起跑 qB 和 Vertex，可以在同一个 `compose.yaml` 里加服务，用容器名互联。
+> 想固定版本把 `latest` 换成 `:2.2.0`；想一起跑 qB 和 Vertex，可以在同一个 `compose.yaml` 里加服务，用容器名互联。
 >
 > 仓库里那份 `docker-compose.yml` 支持 `.env` 变量（`DOWNLOADS_PATH`、`WEB_PORT` 等），适合 clone 下来长期维护的场景；上面这份是给“只想跑起来”的人准备的最小配置。
 
@@ -110,18 +110,18 @@ docker compose up -d --build
 | 标签 | 含义 |
 |---|---|
 | `latest` | main 分支最新构建 |
-| `2.1.0` / `2.1` / `2` | 版本号，三种写法指向同一个镜像（`v2.1.0` 等价） |
+| `2.2.0` / `2.2` / `2` | 版本号，三种写法指向同一个镜像（`v2.2.0` 等价） |
 | `sha-<commit>` | 对应 commit 前 7 位，适合锁死某个构建 |
 
 固定版本更稳（避免自动升级引入变化）：
 
 ```bash
 docker run -d --name shotsvc --restart unless-stopped \
-  -p 38473:8080 \
+  -p 38473:38473 \
   -e SHOTS_PASSWORD=你的密码 \
   -v /path/to/downloads:/downloads:ro \
   -v shotsvc-data:/data \
-  ghcr.io/cabbage1016/shotsvc:v2.1.0
+  ghcr.io/cabbage1016/shotsvc:v2.2.0
 ```
 
 升级：
@@ -149,7 +149,7 @@ docker pull ghcr.io/cabbage1016/shotsvc:latest && docker restart shotsvc
 | `SHOTS_PASSWORD_FILE` | `/data/password` | 密码文件路径 |
 | `DATA_DIR` | `/data` | 数据目录（密码、缓存） |
 | `CACHE_DIR` | `$DATA_DIR/cache` | 缓存目录 |
-| `PORT` | `8080` | 容器内监听端口 |
+| `PORT` | `38473` | 容器内监听端口 |
 | `THUMB_COUNT` | `24` | 时间轴缩略图数量（1–60） |
 | `THUMB_WORKERS` | `3` | 抽缩略图并发数 |
 | `THUMB_WIDTH` | `320` | 缩略图宽度 |
@@ -249,7 +249,7 @@ Run the prebuilt image (no clone needed, amd64 + arm64):
 
 ```bash
 docker run -d --name shotsvc --restart unless-stopped \
-  -p 38473:8080 \
+  -p 38473:38473 \
   -e SHOTS_PASSWORD=your-password \
   -v /path/to/downloads:/downloads:ro \
   -v shotsvc-data:/data \

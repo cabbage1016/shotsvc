@@ -262,7 +262,7 @@ def banner():
 
 if __name__ == "__main__":
     banner()
-    port = int(os.environ.get("PORT", "8080"))
+    port = int(os.environ.get("PORT", "38473"))
     try:
         from waitress import serve
         serve(app, host="0.0.0.0", port=port, threads=6)

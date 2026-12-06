@@ -6,9 +6,10 @@ services:
     container_name: shotsvc
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-38473}:8080"
+      - "${WEB_PORT:-38473}:38473"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
+      PORT: 38473
       # 首个目录即默认目录；多个目录用冒号分隔，需要分别挂载进来
       DOWNLOAD_DIRS: ${DOWNLOAD_DIRS:-/downloads}
       # 留空则首次启动自动生成，并写入 /data/password
