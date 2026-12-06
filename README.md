@@ -91,7 +91,7 @@ docker compose up -d --build
 |---|---|
 | `latest` | main 分支最新构建 |
 | `main` | 同上，按分支名 |
-| `v2.0.0` / `2.0` / `2` | 版本号（打 `v*` tag 时生成） |
+| `2.1.0` / `v2.1.0` / `2.1` / `2` | 版本号（打 `v2.1.0` tag 时同时生成这四种写法） |
 | `sha-6907c1e` | 对应 commit，适合锁版本 |
 
 固定版本更稳（避免自动升级引入变化）：
@@ -102,7 +102,7 @@ docker run -d --name shotsvc --restart unless-stopped \
   -e SHOTS_PASSWORD=你的密码 \
   -v /path/to/downloads:/downloads:ro \
   -v shotsvc-data:/data \
-  ghcr.io/cabbage1016/shotsvc:v2.0.0
+  ghcr.io/cabbage1016/shotsvc:v2.1.0
 ```
 
 升级：
