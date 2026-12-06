@@ -229,46 +229,67 @@ def api_auto():
     si = None if si in (None, "", -1, "-1", "none") else int(si)
     n = int(body.get("n") or config.DEFAULT_SHOT_COUNT)
     n = max(1, min(20, n))
+    try:
+        sc = int(body.get("sub_count", 0))
+    except (TypeError, ValueError):
+        sc = 0
+    sc = max(0, min(n, sc))
 
     info = cached_probe(real)
     duration = info["duration"]
-    sub = next((x for x in info["subs"] if x["si"] == si), None) if si is not None else None
-    image = bool(sub and sub.get("image"))
-    if image:
-        plain_cues = []
-    else:
-        plain_cues = shots.cue_starts(real, si) if si is not None else []
+    subs = [s for s in info["subs"] if s]
+
+    # 要带字幕但没选轨时，自动挑一条：中文文本轨 > 第一条文本轨 > 第一条字幕轨
+    if sc > 0 and si is None and subs:
+        zh = next((s for s in subs if s.get("text")
+                   and str(s.get("lang") or "").lower()[:3] in ("chi", "zho")), None)
+        first_text = next((s for s in subs if s.get("text")), None)
+        pick = zh or first_text or subs[0]
+        si = pick["si"]
+    sub = next((x for x in subs if x["si"] == si), None) if si is not None else None
+    image = bool(sc > 0 and sub and sub.get("image"))
     size = (info.get("width"), info.get("height"))
-    made = []
+    plain_cues = []
+    if sc > 0 and si is not None and not image:
+        plain_cues = shots.cue_starts(real, si)
     cue_total = 0
 
-    jobs = []
-    if image:
-        for i in range(1, n + 1):
-            target = duration * i / (n + 1)
+    # 带字幕的张数均匀铺在 n 张里：0 张全不带，sc=n 张全带
+    def with_sub(i):
+        if sc >= n:
+            return True
+        return int(i * sc / n) != int((i + 1) * sc / n)
+
+    jobs = []                          # (时间点, 该张是否带字幕)
+    for i in range(n):
+        target = duration * (i + 1) / (n + 1)
+        ws = sc > 0 and with_sub(i)
+        if ws and image:
             # 图形字幕只扫目标点附近，70GB 原盘整片读一次要一分钟
             cues = shots.image_cue_intervals(real, si, around=target) if si is not None else []
             cue_total += len(cues)
             t = shots.snap_to_image_cue(cues, target) if cues else round(target, 2)
-            jobs.append(t)
-    else:
-        for i in range(1, n + 1):
-            target = duration * i / (n + 1)
-            jobs.append(shots.snap_to_cue(plain_cues, target) if plain_cues else round(target, 2))
+        elif ws:
+            t = shots.snap_to_cue(plain_cues, target) if plain_cues else round(target, 2)
+        else:
+            t = round(target, 2)
+        jobs.append((t, ws))
 
-    def _shot(t):
-        return shots.make_shot(real, t, si, image_sub=image, video_size=size)
+    def _shot(job):
+        t, ws = job
+        return shots.make_shot(real, t, si if ws else None,
+                               image_sub=image and ws, video_size=size)
 
     try:
         if len(jobs) > 1:
             with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
                 made = list(pool.map(_shot, jobs))
         else:
-            made = [_shot(t) for t in jobs]
+            made = [_shot(t) for t, _ in jobs]
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
     return jsonify(shots=made, cue_count=cue_total if image else len(plain_cues),
-                   duration=duration, image_sub=image)
+                   duration=duration, image_sub=image, sub_count=sc)
 
 
 @app.route("/api/zip", methods=["POST"])

@@ -76,13 +76,21 @@
       <div id="fname" style="font-weight:600"></div>
       <div class="meta" id="fmeta" style="margin-top:6px"></div>
       <div class="row">
-        <select id="subSel"></select>
+        <label class="meta">字幕轨
+          <select id="subSel"></select>
+        </label>
         <label class="meta">张数
           <select id="nSel" style="width:70px">
             <option>1</option><option selected>3</option><option>4</option><option>5</option>
           </select>
         </label>
-        <button id="btnAuto">自动出图（吸附台词）</button>
+        <label class="meta" title="这几张会烧录字幕轨（自动吸附到有台词的时刻）">带字幕
+          <select id="subNSel" style="width:64px">
+            <option selected>0</option><option>1</option><option>2</option>
+            <option>3</option><option>4</option><option>5</option>
+          </select>
+        </label>
+        <button id="btnAuto">自动出图</button>
         <button id="btnZip" class="ghost">打包 zip</button>
         <button id="btnRefresh" class="ghost" title="重新抽缩略图">重抽缩略图</button>
       </div>
@@ -190,11 +198,7 @@ async function pick(path, el){
     const label = `${s.lang||'?'}${s.title?' · '+s.title:''}${kind}`;
     return `<option value="${s.si}">${label}</option>`;
   }).join('');
-  const zh = (p.subs||[]).find(s=>s.text && /^(chi|zho|zh)/i.test(s.lang||''));
-  const firstText = (p.subs||[]).find(s=>s.text);
-  if(zh) sel.value = zh.si;
-  else if(firstText) sel.value = firstText.si;
-  else if((p.subs||[]).length) sel.value = p.subs[0].si;
+  sel.value = '-1';   // 默认不带字幕；带字幕张数 > 0 时后端会自动挑轨
 
   document.getElementById('results').innerHTML = '';
   document.getElementById('thumbCard').style.display='block';
@@ -252,13 +256,17 @@ document.getElementById('btnAuto').onclick = async ()=>{
   if(!cur) return;
   const btn = document.getElementById('btnAuto');
   btn.disabled = true; btn.textContent = '生成中…';
+  const sc = parseInt(document.getElementById('subNSel').value)||0;
   try{
     const j = await api('/api/auto', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({path: cur.path, n: parseInt(document.getElementById('nSel').value), si: subVal()})});
+      body: JSON.stringify({path: cur.path, n: parseInt(document.getElementById('nSel').value),
+                            si: subVal(), sub_count: sc})});
     addShots(j.shots);
-    toast(`已生成 ${j.shots.length} 张（字幕 ${j.cue_count} 条，已吸附台词）`);
+    toast(sc > 0
+      ? `已生成 ${j.shots.length} 张，其中 ${j.sub_count} 张带字幕（吸附台词）`
+      : `已生成 ${j.shots.length} 张（不带字幕）`);
   }catch(e){ toast('失败：'+e.message); }
-  btn.disabled = false; btn.textContent = '自动出图（吸附台词）';
+  btn.disabled = false; btn.textContent = '自动出图';
 };
 
 document.getElementById('btnAt').onclick = async ()=>{
