@@ -7,6 +7,7 @@
   把 BDINFO_CMD 指向外部命令行即可优先使用。
 """
 import os
+import re
 import shlex
 import shutil
 from pathlib import Path
@@ -123,7 +124,30 @@ def mediainfo_text(path):
     text = out.strip()
     if rc != 0 or not text:
         raise MediaInfoError((err.strip() or "mediainfo 执行失败")[-400:])
-    return text + "\n"
+    return _relative_paths(text, path) + "\n"
+
+
+# mediainfo 会把命令行里的绝对路径原样写进 Complete name / Folder name，
+# 直接贴到种子里会带出下载目录。这里换成相对下载根目录的路径。
+_PATH_LINE = re.compile(r"^(Complete name|Folder name)(\s*:\s*).*$", re.M)
+
+
+def _relative_paths(text, path):
+    p = Path(path).resolve()
+    rel = p.name
+    for root in config.DOWNLOAD_DIRS:
+        try:
+            rel = p.relative_to(Path(root).resolve()).as_posix()
+            break
+        except ValueError:
+            continue
+    folder = rel.rsplit("/", 1)[0] if "/" in rel else "."
+
+    def repl(m):
+        value = rel if m.group(1) == "Complete name" else folder
+        return m.group(1) + m.group(2) + value
+
+    return _PATH_LINE.sub(repl, text)
 
 
 # ---------- BDInfo ----------

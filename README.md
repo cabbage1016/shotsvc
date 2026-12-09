@@ -278,8 +278,9 @@ docker exec shotsvc rm -rf /data/cache/shots/*
 `Codec` 名称按 ffprobe 的编码/Profile 映射。发种够用；要原版输出就在镜像里装
 mono + BDInfoCLI，把 `BDINFO_CMD` 指过去。
 
-**媒体信息里的路径是服务器上的绝对路径？**
-MediaInfo 的 `Complete name` 原样保留容器内路径，发种时按站规替换即可；
+**媒体信息里的路径是什么？**
+MediaInfo 的 `Complete name` 已经改写成相对下载根目录的路径（例如
+`Movie.2020.1080p/Movie.2020.1080p.mkv`），不含服务器上的绝对路径，可以直接贴；
 BDInfo 报告里不出现路径，只有 `00001.M2TS` 这类文件名。
 
 ---
