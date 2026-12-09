@@ -1,7 +1,8 @@
 # sho.tsvc — 发种截图工具
 
 给 PT 发种用的视频截图服务：浏览器里选片 → 看缩略图时间轴 → 点一下生成 1920 宽带字幕大图。
-支持自动挑「有台词」的时刻、打包下载、多下载目录、首次启动自动生成密码。
+支持自动挑「有台词」的时刻、打包下载、多下载目录、首次启动自动生成密码，
+需要时还能顺手导出 MediaInfo / BDInfo 文本，发种时直接贴。
 
 > 专为「视频全在服务器上、不想下载几十 G 到本地、又需要带字幕截图」的场景设计。
 > 不依赖播放器、不做转码，对 4K HEVC 也能秒出图。
@@ -20,7 +21,8 @@
 | 字幕烧录 | 文本字幕（SRT/ASS/mov_text）烧进画面，支持指定语言轨 |
 | 图形字幕 | 蓝光原盘的 PGS 位图字幕也能烧进画面 |
 | 原盘目录 | 识别 `BDMV/STREAM/*.m2ts`，自动只列出体积最大的主片 |
-| 打包下载 | 一次导出该视频的全部截图 zip |
+| 媒体信息导出 | 点「媒体信息」取 MediaInfo 文本；蓝光原盘再给一份 BDInfo 版式报告（盘信息 / 播放列表 / 流参数 / 文件表），可复制或下载 .txt |
+| 打包下载 | 一次导出该视频的全部截图 zip，可勾选附带媒体信息文本 |
 | 安全 | 登录密码、失败锁定、只读挂载、路径越界校验 |
 
 **实测**：4K HEVC 44 分钟剧集，24 张缩略图 8 秒左右（3 线程 + 只解码关键帧），单张成品图 1–2 秒。
@@ -164,6 +166,10 @@ docker pull ghcr.io/cabbage1016/shotsvc:latest && docker restart shotsvc
 | `LOGIN_MAX_FAILS` | `5` | 连续失败几次锁定 |
 | `LOGIN_LOCK_SECONDS` | `60` | 锁定时长 |
 | `TRUST_PROXY` | `0` | 在 Nginx/Caddy 反代后设为 1，按 X-Forwarded-For 识别 IP |
+| `ENABLE_MEDIAINFO` | `1` | 是否提供 MediaInfo 导出 |
+| `ENABLE_BDINFO` | `1` | 是否提供 BDInfo 报告（仅 `BDMV/STREAM` 结构有输出） |
+| `MEDIAINFO_BIN` | `mediainfo` | mediainfo 可执行文件名或路径 |
+| `BDINFO_CMD` | 空 | 有外部 BDInfo 命令行时填这里（如 `mono /opt/BDInfoCLI/BDInfoCLI.exe`），留空用内置解析 |
 | `QB_URL` | 空 | 可选，右上角加个 qBittorrent 快捷入口 |
 | `APP_NAME` | `发种截图工具` | 页面标题 |
 
@@ -185,19 +191,21 @@ volumes:
 2. 字幕下拉框默认「无字幕」；「带字幕张数」大于 0 且未选轨时，自动挑中文文本轨 > 第一条文本轨 > 第一条字幕轨
 3. 时间轴出现后，点任意缩略图把时间填进输入框
 4. 点「按此时间出图」生成单张（字幕轨选「无字幕」就不带字幕），或「自动出图」生成 N 张，其中「带字幕」指定的几张会烧录字幕
-5. 「打包 zip」一次下载该视频的全部截图
+5. 「媒体信息」弹出文本面板：MediaInfo 一栏是 `mediainfo` 的原始输出；如果是原盘目录，BDInfo 一栏是按 BDMV 结构生成的报告。两个标签页都能「复制」或「下载 .txt」
+6. 「打包 zip」一次下载该视频的全部截图；勾上「带媒体信息」会把 `*_mediainfo.txt`、`*_bdinfo.txt` 一起塞进包里
 
-截图同时写入 `/data/cache/shots/<file-id>/`，可以直接从磁盘取。
+截图同时写入 `/data/cache/shots/<file-id>/`，媒体信息写入 `/data/cache/media/<file-id>/`，可以直接从磁盘取。
 
 ---
 
 ## 实现说明
 
 ```
-app.py      Flask 路由、登录、文件列表、缓存文件服务
-shots.py    ffmpeg 封装：probe / 字幕时间点 / 缩略图 / 单帧（含字体与滤镜处理）
-config.py   环境变量解析、首次启动生成密码
-templates/  单页界面（原生 JS，无构建步骤）
+app.py        Flask 路由、登录、文件列表、缓存文件服务
+shots.py      ffmpeg 封装：probe / 字幕时间点 / 缩略图 / 单帧（含字体与滤镜处理）
+media_info.py 媒体信息：mediainfo 输出 + BDMV 结构解析生成 BDInfo 版式报告
+config.py     环境变量解析、首次启动生成密码
+templates/    单页界面（原生 JS，无构建步骤）
 ```
 
 几个关键点：
@@ -209,6 +217,11 @@ templates/  单页界面（原生 JS，无构建步骤）
 - **速度**：缩略图用 `-skip_frame nokey` 只解关键帧，再按 `THUMB_WORKERS` 并发；
   比逐帧解码快一个数量级。
 - **缓存失效**：文件指纹 = 路径 + 体积 + mtime，替换文件后自动重抽。
+- **BDInfo 怎么来的**：BDInfo.exe 是 Windows 程序，Alpine 里跑不了。内置实现直接读
+  `BDMV/PLAYLIST/*.mpls` 的 PlayItem（clip 名 / IN_time / OUT_time，45 kHz），挑
+  「含主片且时长最长」的播放列表，再用 `ffprobe` 取主片的流参数，拼成 BDInfo 的字段顺序。
+  解析任何一步对不上（坏文件、多 angle 变体）都退回「只按主 m2ts 出报告」，不会报错中断。
+  要 100% 原版输出，把 `BDINFO_CMD` 指向外部 BDInfo CLI 即可。
 
 ---
 
@@ -245,6 +258,16 @@ docker exec shotsvc rm -rf /data/cache/shots/*
 **放在公网上安全吗？**
 有密码 + 失败锁定，但仍是明文 HTTP。建议套一层 Caddy/Nginx 上 HTTPS，
 或用防火墙只放行自己的 IP。
+
+**BDInfo 报告和 BDInfo.exe 的输出一样吗？**
+字段和版式对齐，但它是本工具按盘结构算出来的，不是 BDInfo.exe 的产物：
+`Protection` 只看有没有 `AACS` 目录，多 angle 的播放列表会退回「主片」模式，
+`Codec` 名称按 ffprobe 的编码/Profile 映射。发种够用；要原版输出就在镜像里装
+mono + BDInfoCLI，把 `BDINFO_CMD` 指过去。
+
+**媒体信息里的路径是服务器上的绝对路径？**
+MediaInfo 的 `Complete name` 原样保留容器内路径，发种时按站规替换即可；
+BDInfo 报告里不出现路径，只有 `00001.M2TS` 这类文件名。
 
 ---
 

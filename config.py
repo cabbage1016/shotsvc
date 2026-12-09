@@ -105,10 +105,17 @@ LOGIN_MAX_FAILS = _int("LOGIN_MAX_FAILS", 5)
 LOGIN_LOCK_SECONDS = _int("LOGIN_LOCK_SECONDS", 60)
 TRUST_PROXY = _bool("TRUST_PROXY", False)
 
+# ---------- 媒体信息（MediaInfo / BDInfo） ----------
+ENABLE_MEDIAINFO = _bool("ENABLE_MEDIAINFO", True)
+ENABLE_BDINFO = _bool("ENABLE_BDINFO", True)
+MEDIAINFO_BIN = _env("MEDIAINFO_BIN", "mediainfo")
+# 有外部 BDInfo 命令行时优先用它（输出原样返回），留空则用内置 BDMV 解析
+BDINFO_CMD = _env("BDINFO_CMD")
+
 # ---------- 可选：qBittorrent 面板信息 ----------
 QB_URL = _env("QB_URL").rstrip("/")
 QB_USERNAME = _env("QB_USERNAME", "admin")
 QB_PASSWORD = _env("QB_PASSWORD")
 
 APP_NAME = _env("APP_NAME", "发种截图工具")
-VERSION = "2.4.0"
+VERSION = "2.5.0"

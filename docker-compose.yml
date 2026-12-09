@@ -22,6 +22,9 @@ services:
       DEFAULT_SHOT_COUNT: ${DEFAULT_SHOT_COUNT:-3}
       LOGIN_MAX_FAILS: ${LOGIN_MAX_FAILS:-5}
       LOGIN_LOCK_SECONDS: ${LOGIN_LOCK_SECONDS:-60}
+      # 媒体信息导出（MediaInfo / BDInfo）
+      ENABLE_MEDIAINFO: ${ENABLE_MEDIAINFO:-1}
+      ENABLE_BDINFO: ${ENABLE_BDINFO:-1}
     volumes:
       # 只读挂载下载目录：容器删不了你的种子文件
       - ${DOWNLOADS_PATH:-/srv/qbittorrent/downloads}:/downloads:ro

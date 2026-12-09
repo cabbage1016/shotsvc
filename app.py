@@ -13,6 +13,7 @@ from flask import (Flask, abort, jsonify, redirect, render_template, request,
                    send_file, send_from_directory, session, url_for)
 
 import config
+import media_info
 import shots
 
 app = Flask(__name__)
@@ -117,6 +118,8 @@ def api_info():
         "shot_width": config.SHOT_WIDTH,
         "default_shots": config.DEFAULT_SHOT_COUNT,
         "qb_url": config.QB_URL,
+        "media": {"mediainfo": config.ENABLE_MEDIAINFO,
+                  "bdinfo": config.ENABLE_BDINFO},
     })
 
 
@@ -183,6 +186,42 @@ def api_probe():
     real = resolve_video(request.args.get("path"))
     info = cached_probe(real)
     return jsonify(info)
+
+
+MEDIA_KINDS = {"mediainfo": media_info.mediainfo_text,
+               "bdinfo": media_info.bdinfo_text}
+
+
+def media_text(real, kind):
+    """媒体信息按「路径 + 体积 + mtime」缓存在 /data/cache/media 下。"""
+    fid = shots.file_id(real)
+    cache = Path(config.CACHE_DIR) / "media" / fid / ("%s.txt" % kind)
+    if cache.is_file():
+        return cache.read_text(encoding="utf-8")
+    text = MEDIA_KINDS[kind](real)
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(text, encoding="utf-8")
+    return text
+
+
+@app.route("/api/media")
+@login_required
+def api_media():
+    real = resolve_video(request.args.get("path"))
+    want = request.args.get("kind", "both")
+    kinds = ["mediainfo", "bdinfo"] if want == "both" else [want]
+    out = {"name": real.name, "bluray": media_info.bluray_layout(real) is not None,
+           "texts": {}, "errors": {}}
+    for kind in kinds:
+        if kind not in MEDIA_KINDS:
+            abort(400, "不支持的媒体信息类型")
+        try:
+            out["texts"][kind] = media_text(real, kind)
+        except media_info.MediaInfoError as exc:
+            out["errors"][kind] = str(exc)
+        except Exception as exc:                   # noqa: BLE001
+            out["errors"][kind] = str(exc)[-400:]
+    return jsonify(out)
 
 
 @app.route("/api/thumbs", methods=["POST"])
@@ -303,11 +342,17 @@ def api_zip():
         return jsonify(error="这个视频还没有生成任何截图"), 400
 
     buf = io.BytesIO()
+    base = os.path.splitext(os.path.basename(real))[0]
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as zf:
         for f in sorted(src.glob("*.jpg")):
             zf.write(f, f.name)
+        if body.get("with_media"):
+            for kind in ("mediainfo", "bdinfo"):
+                try:
+                    zf.writestr("%s_%s.txt" % (base, kind), media_text(real, kind))
+                except media_info.MediaInfoError:
+                    pass                    # 该项不可用（如非原盘没有 BDInfo）就跳过
     buf.seek(0)
-    base = os.path.splitext(os.path.basename(real))[0]
     return send_file(buf, mimetype="application/zip", as_attachment=True,
                      download_name="%s_shots.zip" % base)
 

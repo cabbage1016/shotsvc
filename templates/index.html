@@ -52,6 +52,18 @@
        font-size:12px;color:var(--muted);margin-right:6px}
   #toast{position:fixed;right:18px;bottom:18px;background:#232b36;border:1px solid var(--line);
          padding:10px 14px;border-radius:6px;display:none;max-width:420px}
+  #mediaModal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;
+              align-items:center;justify-content:center;padding:20px;z-index:50}
+  #mediaModal .mm{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+                  width:min(1040px,100%);max-height:86vh;display:flex;flex-direction:column}
+  .mm-head{display:flex;align-items:center;gap:8px;padding:10px 14px;
+           border-bottom:1px solid var(--line);font-size:13px}
+  .mm-head .sp{flex:1}
+  .mm-tabs{display:flex;gap:6px;padding:10px 14px 0}
+  .mm-tabs button{background:#232b36;color:var(--muted);font-weight:500;padding:6px 12px}
+  .mm-tabs button.on{background:var(--accent);color:#06121f;font-weight:600}
+  #mmBody{margin:0;padding:14px;overflow:auto;white-space:pre;flex:1;
+          font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--fg)}
   footer{color:var(--muted);font-size:12px;padding:8px 20px;border-top:1px solid var(--line)}
 </style>
 </head>
@@ -91,7 +103,11 @@
           </select>
         </label>
         <button id="btnAuto">自动出图</button>
+        <button id="btnMedia" class="ghost">媒体信息</button>
         <button id="btnZip" class="ghost">打包 zip</button>
+        <label class="meta" title="打包 zip 时一并附上 MediaInfo / BDInfo 文本">
+          <input type="checkbox" id="zipMedia"> 带媒体信息
+        </label>
         <button id="btnRefresh" class="ghost" title="重新抽缩略图">重抽缩略图</button>
       </div>
       <div class="row">
@@ -115,6 +131,23 @@
   截图生成在服务端缓存目录，点击缩略图预览图上的「下载」保存单张，或「打包 zip」一次取全部。
 </footer>
 <div id="toast"></div>
+
+<div id="mediaModal">
+  <div class="mm">
+    <div class="mm-head">
+      <strong id="mmTitle">媒体信息</strong>
+      <span class="sp"></span>
+      <button class="ghost" id="mmCopy">复制</button>
+      <button class="ghost" id="mmDl">下载 .txt</button>
+      <button class="ghost" id="mmClose">关闭</button>
+    </div>
+    <div class="mm-tabs">
+      <button data-k="mediainfo" class="on">MediaInfo</button>
+      <button data-k="bdinfo">BDInfo</button>
+    </div>
+    <pre id="mmBody">读取中…</pre>
+  </div>
+</div>
 
 <script>
 let cur = null;
@@ -149,6 +182,10 @@ async function boot(){
       q.innerHTML = '<a href="'+info.qb_url+'" target="_blank">qBittorrent</a>';
     }
     document.getElementById('nSel').value = info.default_shots;
+    if(info.media && !info.media.mediainfo && !info.media.bdinfo){
+      document.getElementById('btnMedia').style.display = 'none';
+      document.getElementById('zipMedia').parentElement.style.display = 'none';
+    }
     loadFiles();
   }catch(e){ toast('初始化失败：'+e.message); }
 }
@@ -284,12 +321,87 @@ document.getElementById('btnZip').onclick = async ()=>{
   if(!cur) return;
   try{
     const r = await fetch('/api/zip', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({path: cur.path})});
+      body: JSON.stringify({path: cur.path,
+                            with_media: document.getElementById('zipMedia').checked})});
     if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
     const b = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'shots.zip'; a.click();
   }catch(e){ toast('失败：'+e.message); }
+};
+
+/* ---------- 媒体信息（MediaInfo / BDInfo） ---------- */
+let mmData = {texts:{}, errors:{}};
+let mmKind = 'mediainfo';
+
+function mmRender(){
+  const body = document.getElementById('mmBody');
+  const txt = mmData.texts[mmKind];
+  const err = mmData.errors[mmKind];
+  body.textContent = txt || (err ? '不可用：' + err : '（没有内容）');
+  document.querySelectorAll('.mm-tabs button').forEach(b=>{
+    b.classList.toggle('on', b.dataset.k === mmKind);
+    b.disabled = !mmData.texts[b.dataset.k] && !mmData.errors[b.dataset.k];
+  });
+}
+
+document.querySelectorAll('.mm-tabs button').forEach(b=>{
+  b.onclick = ()=>{ mmKind = b.dataset.k; mmRender(); };
+});
+
+function mmClose(){ document.getElementById('mediaModal').style.display = 'none'; }
+
+document.getElementById('btnMedia').onclick = async ()=>{
+  if(!cur) return;
+  document.getElementById('mmTitle').textContent =
+    '媒体信息 · ' + cur.path.split('/').pop();
+  document.getElementById('mmBody').textContent =
+    '读取中…（MediaInfo 通常 <1 秒；原盘 BDInfo 需读盘结构，几秒）';
+  document.getElementById('mediaModal').style.display = 'flex';
+  mmData = {texts:{}, errors:{}};
+  try{
+    const j = await api('/api/media?path=' + encodeURIComponent(cur.path));
+    mmData = {texts: j.texts || {}, errors: j.errors || {}};
+    mmKind = mmData.texts.mediainfo ? 'mediainfo'
+           : (mmData.texts.bdinfo ? 'bdinfo' : 'mediainfo');
+    mmRender();
+  }catch(e){
+    document.getElementById('mmBody').textContent = '失败：' + e.message;
+  }
+};
+
+document.getElementById('mmClose').onclick = mmClose;
+document.getElementById('mediaModal').onclick = (ev)=>{
+  if(ev.target.id === 'mediaModal') mmClose();
+};
+document.addEventListener('keydown', (ev)=>{ if(ev.key === 'Escape') mmClose(); });
+
+document.getElementById('mmCopy').onclick = async ()=>{
+  const txt = mmData.texts[mmKind];
+  if(!txt){ toast('当前没有可复制的内容'); return; }
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(txt);
+    }else{
+      // 纯 HTTP 下没有 clipboard API，用临时 textarea 兜底
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    toast('已复制 ' + mmKind + ' 文本');
+  }catch(e){ toast('复制失败，请手动选择文本复制'); }
+};
+
+document.getElementById('mmDl').onclick = ()=>{
+  const txt = mmData.texts[mmKind];
+  if(!txt){ toast('当前没有可下载的内容'); return; }
+  const base = (cur ? cur.path.split('/').pop() : 'video').replace(/\.[^.]+$/, '');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain;charset=utf-8'}));
+  a.download = base + '_' + mmKind + '.txt';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
 };
 
 boot();

@@ -96,6 +96,11 @@ def probe(path):
     }
 
 
+def probe_json(path, args=None):
+    """原样返回 ffprobe 的 JSON，供媒体信息模块取完整字段。"""
+    return _probe_json(path, list(args or ("-show_format", "-show_streams")))
+
+
 def _ffmpeg_link(path, fid):
     """给 ffmpeg 一个不含空格/中文的路径，避免滤镜解析出错。
 
