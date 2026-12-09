@@ -6,96 +6,144 @@
 <title>{{ app_name }}</title>
 <style>
   :root{
-    --bg:#12151a;--panel:#1a1f27;--line:#2a3140;--fg:#e6eaf2;
-    --muted:#8b97ab;--accent:#4da3ff;
+    --bg:#0f1216;--panel:#171b22;--panel2:#1d222b;--line:#262d38;
+    --fg:#e6eaf2;--muted:#8b97ab;--accent:#4da3ff;--danger:#ff7b72;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--fg);
        font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
-  header{display:flex;align-items:center;gap:10px;padding:12px 18px;
-         border-bottom:1px solid var(--line);background:var(--panel)}
-  header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
-  header .sp{flex:1}
   a{color:var(--accent);text-decoration:none}
-  main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 49px)}
-  #side{border-right:1px solid var(--line);overflow:auto;padding:12px}
-  #side input{width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--line);
-              background:#0e1116;color:var(--fg);margin-bottom:10px}
-  .file{padding:8px 10px;border-radius:6px;cursor:pointer;border:1px solid transparent}
-  .file:hover{background:#20262f}
-  .file.active{background:#1e2a3a;border-color:var(--accent)}
-  .file .n{font-size:13px;word-break:break-all}
-  .file .m{color:var(--muted);font-size:12px;margin-top:2px}
-  #content{overflow:auto;padding:16px 20px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
-        padding:14px 16px;margin-bottom:14px}
-  .meta{color:var(--muted);font-size:13px}
-  .meta.bad{color:#ff7b72}
-  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-  select,input[type=number],input[type=text]{background:#0e1116;color:var(--fg);
-        border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+  header{display:flex;align-items:center;gap:10px;padding:0 18px;height:52px;
+         border-bottom:1px solid var(--line);background:var(--panel)}
+  header h1{font-size:14px;margin:0;font-weight:600;white-space:nowrap}
+  header .sp{flex:1}
+  .tag{display:inline-block;background:var(--panel2);border-radius:4px;padding:1px 6px;
+       font-size:11px;color:var(--muted)}
+  #rootTag{max-width:40vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  header a.logout{font-size:13px;color:var(--muted)}
+  header a.logout:hover{color:var(--fg)}
+
+  main{display:grid;grid-template-columns:320px 1fr;height:calc(100vh - 52px)}
+
+  /* 左侧列表 */
+  #side{border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  .side-top{padding:12px 12px 8px}
+  #q{width:100%;padding:8px 10px;border-radius:6px;border:1px solid var(--line);
+     background:#0c1014;color:var(--fg);font-size:13px;outline:none}
+  #q:focus{border-color:#33506e}
+  #fileCount{font-size:11px;color:var(--muted);margin:8px 2px 0}
+  #files{overflow:auto;padding:0 8px 12px;flex:1}
+  .file{padding:9px 10px;border-radius:6px;cursor:pointer;border:1px solid transparent;
+        margin-bottom:2px}
+  .file:hover{background:var(--panel2)}
+  .file.active{background:#1b2734;border-color:#33506e}
+  .file .n{font-size:13px;word-break:break-all;line-height:1.35}
+  .file .m{color:var(--muted);font-size:11px;margin-top:3px}
+
+  /* 右侧内容 */
+  #content{overflow:auto;padding:18px 20px 24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:16px;margin-bottom:14px}
+  .sec-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .sec-head .sp{flex:1}
+  .sec-title{font-size:13px;font-weight:600}
+  .meta{color:var(--muted);font-size:12px}
+  .meta.bad{color:var(--danger)}
+  #fname{font-weight:600;word-break:break-all}
+  #fmeta{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+  #fmeta .tag{padding:2px 7px}
+
+  .controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:14px}
+  .field{display:flex;flex-direction:column;gap:5px}
+  .field>span{font-size:11px;color:var(--muted)}
+  select,input[type=text]{background:#0c1014;color:var(--fg);border:1px solid var(--line);
+        border-radius:6px;padding:7px 9px;font-size:13px;outline:none;min-width:96px}
+  select:focus,input[type=text]:focus{border-color:#33506e}
   button{background:var(--accent);color:#06121f;border:0;border-radius:6px;
-         padding:8px 14px;font-weight:600;cursor:pointer}
-  button.ghost{background:#232b36;color:var(--fg);font-weight:500}
+         padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;line-height:1.4}
+  button.ghost{background:var(--panel2);color:var(--fg);font-weight:500}
+  button.ghost:hover{background:#252d38}
   button.small{padding:5px 10px;font-size:12px;font-weight:500}
   button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
-  #fname{font-weight:600;word-break:break-all}
-  #rootTag{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
-           display:inline-block;vertical-align:bottom}
-  .tag{display:inline-block;background:#232b36;border-radius:4px;padding:1px 6px;
-       font-size:12px;color:var(--muted);margin-right:6px}
-  #thumbHead{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--muted);font-size:13px}
-  #thumbHead .sp{flex:1}
-  #strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;min-height:80px}
-  #strip img{height:76px;border-radius:3px;cursor:pointer;opacity:.75;
-             border:2px solid transparent;flex:0 0 auto}
-  #strip img:hover{opacity:1}
-  #strip img.sel{border-color:var(--accent);opacity:1}
-  .rhead{display:none;align-items:center;gap:10px;margin:2px 0 10px;color:var(--muted);font-size:13px}
+  .push{flex:1}
+
+  /* 时间轴 */
+  .chips{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .chips button{background:#131820;color:var(--muted);padding:4px 10px;font-size:12px;
+                font-weight:500;border-radius:0}
+  .chips button+button{border-left:1px solid var(--line)}
+  .chips button.on{background:#22303f;color:var(--fg)}
+  .tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:8px}
+  .tcell{position:relative;border-radius:6px;overflow:hidden;border:2px solid transparent;
+         cursor:pointer;background:#0c1014;aspect-ratio:16/9}
+  .tcell img{width:100%;height:100%;object-fit:cover;display:block;opacity:.82}
+  .tcell:hover img{opacity:1}
+  .tcell.sel{border-color:var(--accent)}
+  .tcell.sel img{opacity:1}
+  .tcell .t{position:absolute;left:6px;bottom:5px;font-size:11px;padding:1px 5px;
+            border-radius:3px;background:rgba(0,0,0,.68);color:#dfe6f2;
+            font-variant-numeric:tabular-nums}
+  .tcell.ghost{background:linear-gradient(100deg,#141922 30%,#1d2531 50%,#141922 70%);
+               background-size:220% 100%;animation:sh 1.3s linear infinite}
+  @keyframes sh{from{background-position:120% 0}to{background-position:-120% 0}}
+  .tcta{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;gap:4px;
+        background:transparent;border:1px dashed var(--line);border-radius:10px;
+        padding:26px 16px;color:var(--muted);font-weight:500;font-size:13px;cursor:pointer}
+  .tcta:hover{border-color:#3b5b7d;color:var(--fg);background:#141a22}
+  .tcta b{color:var(--fg);font-weight:600}
+
+  /* 结果 */
+  .rhead{display:none;align-items:center;gap:10px;margin:2px 2px 10px;color:var(--muted);font-size:12px}
   .rhead .sp{flex:1}
-  .rhead code{background:#0e1116;border:1px solid var(--line);border-radius:4px;
-              padding:2px 6px;font-size:12px;max-width:56%;overflow:hidden;
+  .rhead code{background:#0c1014;border:1px solid var(--line);border-radius:5px;
+              padding:2px 7px;font-size:11px;max-width:56%;overflow:hidden;
               text-overflow:ellipsis;white-space:nowrap}
   #results{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
   #results.big{grid-template-columns:repeat(auto-fill,minmax(460px,1fr))}
-  .shot{background:#0e1116;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+  .shot{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+        overflow:hidden;transition:border-color .15s}
+  .shot:hover{border-color:#33506e}
   .shot img{width:100%;display:block}
   .shot .b{padding:8px 10px;display:flex;justify-content:space-between;
            align-items:center;font-size:12px;color:var(--muted);gap:8px}
-  .shot .acts{display:flex;gap:10px;flex:0 0 auto}
-  .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed var(--line);
-         border-radius:8px;margin-top:6px}
+  .shot .acts{display:flex;gap:12px;flex:0 0 auto}
+  .empty{color:var(--muted);padding:22px;text-align:center;border:1px dashed var(--line);
+         border-radius:10px;font-size:13px}
   #toast{position:fixed;right:18px;bottom:18px;background:#232b36;border:1px solid var(--line);
-         padding:10px 14px;border-radius:6px;display:none;max-width:420px;z-index:60}
-  /* 分裂按钮 */
+         padding:10px 14px;border-radius:8px;display:none;max-width:420px;z-index:60;font-size:13px}
+
+  /* 分裂按钮 + 菜单 */
   .split{position:relative;display:inline-flex}
   .split>button:first-child{border-radius:6px 0 0 6px}
   .split>button.caret{border-radius:0 6px 6px 0;padding:8px 7px;margin-left:1px;font-weight:400}
   .menu{position:absolute;right:0;top:calc(100% + 6px);background:#232b36;
-        border:1px solid var(--line);border-radius:6px;padding:4px;min-width:210px;
-        display:none;z-index:30;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+        border:1px solid var(--line);border-radius:8px;padding:4px;min-width:215px;
+        display:none;z-index:30;box-shadow:0 12px 28px rgba(0,0,0,.5)}
   .menu.show{display:block}
-  .menu div{padding:8px 10px;border-radius:4px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .menu div{padding:8px 10px;border-radius:5px;font-size:13px;cursor:pointer;white-space:nowrap}
   .menu div:hover{background:#2d3644}
+
   /* 媒体信息弹窗 */
   #mediaModal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;
               align-items:center;justify-content:center;padding:20px;z-index:50}
-  #mediaModal .mm{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  #mediaModal .mm{background:var(--panel);border:1px solid var(--line);border-radius:10px;
                   width:min(1040px,100%);max-height:86vh;display:flex;flex-direction:column}
-  .mm-head{display:flex;align-items:center;gap:8px;padding:10px 14px;
+  .mm-head{display:flex;align-items:center;gap:8px;padding:12px 14px;
            border-bottom:1px solid var(--line);font-size:13px}
   .mm-head .sp{flex:1}
   .mm-tabs{display:flex;gap:6px;padding:10px 14px 0}
-  .mm-tabs button{background:#232b36;color:var(--muted);font-weight:500;padding:6px 12px}
+  .mm-tabs button{background:var(--panel2);color:var(--muted);font-weight:500;padding:6px 12px}
   .mm-tabs button.on{background:var(--accent);color:#06121f;font-weight:600}
   #mmBody{margin:0;padding:14px;overflow:auto;white-space:pre;flex:1;
           font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--fg)}
-  footer{color:var(--muted);font-size:12px;padding:8px 20px;border-top:1px solid var(--line)}
+  footer{color:var(--muted);font-size:11px;padding:10px 20px;border-top:1px solid var(--line)}
+
   @media (max-width:900px){
     main{grid-template-columns:1fr;height:auto}
-    #side{max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}
-    #content{padding:12px}
-    #rootTag{max-width:40vw}
+    #side{max-height:36vh;border-right:0;border-bottom:1px solid var(--line)}
+    #content{padding:14px}
+    #rootTag{max-width:34vw}
+    .tgrid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   }
 </style>
 </head>
@@ -103,46 +151,43 @@
 <header>
   <h1>{{ app_name }}</h1>
   <span class="tag">v{{ version }}</span>
-  <span class="tag" id="rootTag"></span>
   <span class="sp"></span>
-  <span class="tag" id="qbTag" style="display:none"></span>
-  <a href="/logout">退出</a>
+  <span class="tag" id="rootTag"></span>
+  <span id="qbTag" style="display:none"></span>
+  <a class="logout" href="/logout">退出</a>
 </header>
 
 <main>
   <div id="side">
-    <input id="q" placeholder="搜索文件名（空格分隔多个关键词）">
+    <div class="side-top">
+      <input id="q" placeholder="搜索文件名，空格分隔多个关键词">
+      <div id="fileCount"></div>
+    </div>
     <div id="files"></div>
   </div>
 
   <div id="content">
     <div class="card" id="panel" style="display:none">
       <div id="fname"></div>
-      <div class="meta" id="fmeta" style="margin-top:6px"></div>
+      <div id="fmeta"></div>
 
-      <div class="row">
-        <label class="meta" title="「自动」会优先挑中文文本轨，挑不到就用第一条文本轨">字幕
+      <div class="controls">
+        <label class="field"><span>字幕</span>
           <select id="subSel"></select>
         </label>
-        <label class="meta">张数
-          <select id="nSel" style="width:70px">
+        <label class="field"><span>张数</span>
+          <select id="nSel" style="min-width:74px">
             <option>1</option><option selected>3</option><option>4</option><option>5</option>
           </select>
         </label>
-        <label class="meta" title="这几张会烧录字幕（自动吸附到有台词的时刻）">其中带字幕
-          <select id="subNSel" style="width:64px">
+        <label class="field"><span>其中带字幕</span>
+          <select id="subNSel" style="min-width:74px">
             <option selected>0</option><option>1</option><option>2</option>
             <option>3</option><option>4</option><option>5</option>
           </select>
         </label>
         <button id="btnAuto">自动出图</button>
-      </div>
-
-      <div class="row">
-        <input id="tInput" type="text" style="width:130px" placeholder="mm:ss 或 1:23:45">
-        <span class="meta" id="tHuman">总长 --:--:--</span>
-        <button id="btnAt" class="ghost">按此时间出图</button>
-        <span class="sp" style="flex:1"></span>
+        <span class="push"></span>
         <button id="btnMedia" class="ghost">媒体信息</button>
         <span class="split">
           <button id="btnZip" class="ghost">打包 zip</button>
@@ -153,18 +198,29 @@
           </div>
         </span>
       </div>
+
+      <div class="controls">
+        <label class="field"><span>时间点</span>
+          <input id="tInput" type="text" style="min-width:132px" placeholder="90 / 1:30 / 1:23:45">
+        </label>
+        <span class="meta" id="tHuman" style="padding-bottom:8px">总长 --:--:--</span>
+        <button id="btnAt" class="ghost">按此时间出图</button>
+      </div>
     </div>
 
     <div class="card" id="thumbCard" style="display:none">
-      <div id="thumbHead">
-        <span>缩略图时间轴（点击选点）</span>
+      <div class="sec-head">
+        <span class="sec-title">时间轴</span>
+        <span class="meta" id="thumbMeta">未生成</span>
         <span class="sp"></span>
-        <select id="thumbCount" class="small" style="padding:5px 8px;font-size:12px">
-          <option>12</option><option selected>24</option><option>36</option>
-        </select>
-        <button id="btnThumbs" class="ghost small">抽缩略图</button>
+        <div class="chips" id="thumbChips">
+          <button data-n="12">12</button>
+          <button data-n="24" class="on">24</button>
+          <button data-n="36">36</button>
+        </div>
+        <button id="btnThumbs" class="ghost small" style="display:none">重抽</button>
       </div>
-      <div id="strip"></div>
+      <div class="tgrid" id="thumbGrid"></div>
     </div>
 
     <div class="rhead" id="resultsHead">
@@ -174,9 +230,6 @@
       <button id="btnDensity" class="ghost small">大图</button>
     </div>
     <div id="results"></div>
-    <div class="empty" id="resultsHint" style="display:none">
-      点「自动出图」一次生成多张；想指定某一刻，在上面填时间后点「按此时间出图」。
-    </div>
     <div class="empty" id="hint">从左侧选一个视频开始</div>
   </div>
 </main>
@@ -206,6 +259,7 @@
 <script>
 let cur = null;
 const metaCache = {};
+let thumbCount = 24;
 
 function toast(msg, ms=3600){
   const t = document.getElementById('toast');
@@ -271,13 +325,7 @@ async function boot(){
       q.innerHTML = '<a href="'+info.qb_url+'" target="_blank">qBittorrent</a>';
     }
     document.getElementById('nSel').value = info.default_shots;
-    const tc = document.getElementById('thumbCount');
-    if(![...tc.options].some(o=>String(o.value) === String(info.thumb_count))){
-      const o = document.createElement('option');
-      o.value = o.textContent = info.thumb_count;
-      tc.appendChild(o);
-    }
-    tc.value = info.thumb_count;
+    if([12,24,36].includes(info.thumb_count)) setThumbCount(info.thumb_count);
     if(info.media && !info.media.mediainfo && !info.media.bdinfo){
       document.getElementById('btnMedia').style.display = 'none';
     }
@@ -294,11 +342,15 @@ async function loadFiles(){
 function renderFiles(){
   const q = document.getElementById('q').value;
   const tokens = norm(q).split(' ').filter(Boolean);
-  const multiRoot = new Set((window.allFiles||[]).map(f=>f.root)).size > 1;
-  const list = (window.allFiles||[]).filter(f=>{
+  const all = window.allFiles || [];
+  const multiRoot = new Set(all.map(f=>f.root)).size > 1;
+  const list = all.filter(f=>{
     const n = norm(f.name);
     return tokens.every(t=>n.includes(t));
   });
+  document.getElementById('fileCount').textContent =
+    tokens.length ? ('匹配 ' + list.length + ' / ' + all.length) : (all.length + ' 个视频');
+
   const box = document.getElementById('files');
   box.innerHTML = list.map(f =>
     `<div class="file" data-path="${encodeURIComponent(f.path)}" data-size="${f.size_h}"
@@ -348,6 +400,8 @@ async function pick(path, el){
   document.getElementById('fmeta').textContent = '读取中…';
   document.getElementById('results').innerHTML = '';
   renderShots();
+  document.getElementById('thumbCard').style.display = 'block';
+  resetThumbs();
 
   const p = await api('/api/probe?path=' + encodeURIComponent(path));
   metaCache[path] = p;
@@ -374,11 +428,6 @@ async function pick(path, el){
   const th = document.getElementById('tHuman');
   th.textContent = '总长 ' + hhmmss(p.duration);
   th.classList.remove('bad');
-
-  document.getElementById('thumbCard').style.display='block';
-  document.getElementById('btnThumbs').textContent = '抽缩略图';
-  document.getElementById('strip').innerHTML =
-    '<span class="meta">还没抽缩略图。只取媒体信息或用「按此时间出图」不需要它。</span>';
 }
 
 function syncSubCount(){
@@ -387,46 +436,79 @@ function syncSubCount(){
   const sc = document.getElementById('subNSel');
   sc.disabled = !on;
   if(!on){ sc.value = '0'; return; }
-  if(parseInt(sc.value) === 0) sc.value = nsel.value;      // 选了字幕轨，默认全带
+  if(parseInt(sc.value) === 0) sc.value = nsel.value;
   if(parseInt(sc.value) > parseInt(nsel.value)) sc.value = nsel.value;
 }
 
+/* ---------- 时间轴 ---------- */
+function setThumbCount(n){
+  thumbCount = n;
+  document.querySelectorAll('#thumbChips button').forEach(b=>{
+    b.classList.toggle('on', Number(b.dataset.n) === n);
+  });
+}
+
+function resetThumbs(){
+  document.getElementById('btnThumbs').style.display = 'none';
+  document.getElementById('thumbMeta').textContent = '未生成';
+  const grid = document.getElementById('thumbGrid');
+  grid.innerHTML = '';
+  const cta = document.createElement('button');
+  cta.className = 'tcta';
+  cta.id = 'thumbCta';
+  cta.innerHTML = `<b>生成 ${thumbCount} 张缩略图</b>
+    <span>用来挑时间点。只解关键帧，4K 原盘首次约 5–10 秒；只取媒体信息不需要它。</span>`;
+  cta.onclick = ()=> loadThumbs(false);
+  grid.appendChild(cta);
+}
+
 async function loadThumbs(force){
+  const cta = document.getElementById('thumbCta');
   const btn = document.getElementById('btnThumbs');
+  const grid = document.getElementById('thumbGrid');
+  if(cta) cta.disabled = true;
   btn.disabled = true;
-  const old = btn.textContent;
-  btn.textContent = '抽图中…';
-  document.getElementById('strip').innerHTML = '<span class="meta">正在抽缩略图…</span>';
+  document.getElementById('thumbMeta').textContent = '生成中…';
+
+  grid.innerHTML = '<div class="tcell ghost"></div>'.repeat(Math.min(thumbCount, 24));
   try{
     const t = await api('/api/thumbs', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({path: cur.path, force: !!force,
-                            count: parseInt(document.getElementById('thumbCount').value)})});
-    renderStrip(t.thumbnails);
+      body: JSON.stringify({path: cur.path, force: !!force, count: thumbCount})});
+    renderThumbs(t.thumbnails);
     cur.thumbsLoaded = true;
+    document.getElementById('thumbMeta').textContent =
+      t.thumbnails.length + ' 张 · 点任意一张填入时间';
+    btn.style.display = '';
     btn.textContent = '重抽';
   }catch(e){
-    document.getElementById('strip').textContent = '抽图失败：' + e.message;
-    btn.textContent = old;
+    resetThumbs();
+    document.getElementById('thumbMeta').textContent = '生成失败';
+    toast('抽图失败：' + e.message);
   }
   btn.disabled = false;
 }
 
-function renderStrip(items){
-  const strip = document.getElementById('strip');
-  strip.innerHTML = items.map(it=>
-    `<img src="${it.url}" data-t="${it.time}" title="${hhmmss(it.time)}" loading="lazy">`).join('');
-  strip.querySelectorAll('img').forEach(img=>{
-    img.onclick = ()=>{
-      strip.querySelectorAll('img').forEach(x=>x.classList.remove('sel'));
-      img.classList.add('sel');
-      const t = parseFloat(img.dataset.t);
+function renderThumbs(items){
+  const grid = document.getElementById('thumbGrid');
+  grid.innerHTML = items.map(it=>
+    `<div class="tcell" data-t="${it.time}">
+       <img src="${it.url}" loading="lazy" alt="">
+       <span class="t">${hhmmss(it.time)}</span>
+     </div>`).join('');
+  grid.querySelectorAll('.tcell').forEach(cell=>{
+    cell.onclick = ()=>{
+      grid.querySelectorAll('.tcell').forEach(x=>x.classList.remove('sel'));
+      cell.classList.add('sel');
+      const t = parseFloat(cell.dataset.t);
       document.getElementById('tInput').value = hhmmss(t);
-      document.getElementById('tHuman').classList.remove('bad');
-      document.getElementById('tHuman').textContent = '总长 ' + hhmmss(cur && cur.duration || 0);
+      const th = document.getElementById('tHuman');
+      th.classList.remove('bad');
+      th.textContent = '总长 ' + hhmmss(cur && cur.duration || 0);
     };
   });
 }
 
+/* ---------- 出图 ---------- */
 function subVal(){
   const v = document.getElementById('subSel').value;
   return v === 'auto' ? 'auto' : (v === '-1' ? null : parseInt(v));
@@ -437,6 +519,15 @@ function addShots(list){
   const seen = new Set(cur.shots.map(s=>s.url));
   list.forEach(s=>{ if(!seen.has(s.url)) cur.shots.push(s); });
   renderShots();
+  revealResults();
+}
+
+/** 结果区在视口外时滚进来，避免出完图还得自己找 */
+function revealResults(){
+  const head = document.getElementById('resultsHead');
+  if(head.style.display === 'none') return;
+  const box = head.getBoundingClientRect();
+  if(box.top > window.innerHeight - 120) head.scrollIntoView({block:'start', behavior:'smooth'});
 }
 
 function renderShots(){
@@ -460,7 +551,6 @@ function renderShots(){
     };
   });
   document.getElementById('resultsHead').style.display = list.length ? 'flex' : 'none';
-  document.getElementById('resultsHint').style.display = (cur && !list.length) ? 'block' : 'none';
   document.getElementById('resultsTitle').textContent = '已生成 ' + list.length + ' 张';
   const cp = document.getElementById('cachePath');
   if(cur && cur.cacheDir) cp.textContent = cur.cacheDir;
@@ -508,10 +598,16 @@ document.getElementById('btnAt').onclick = async ()=>{
 };
 
 document.getElementById('btnThumbs').onclick = ()=>{
-  if(cur) loadThumbs(!!cur.thumbsLoaded);
+  if(cur) loadThumbs(true);
 };
-document.getElementById('thumbCount').onchange = ()=>{
-  if(cur && cur.thumbsLoaded) loadThumbs(true);
+document.getElementById('thumbChips').onclick = (ev)=>{
+  const b = ev.target.closest('button');
+  if(!b) return;
+  const n = Number(b.dataset.n);
+  if(n === thumbCount) return;
+  setThumbCount(n);
+  if(cur && cur.thumbsLoaded) loadThumbs(true);   // 已生成时换张数就重抽
+  else if(cur) resetThumbs();
 };
 
 document.getElementById('btnDensity').onclick = ()=>{
@@ -538,7 +634,7 @@ async function doZip(withMedia){
     const b = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'shots.zip'; a.click();
-        setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+    setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
     if(withMedia) toast('已打包，含媒体信息文本');
   }catch(e){ toast('失败：'+e.message); }
 }
