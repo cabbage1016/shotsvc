@@ -118,4 +118,4 @@ QB_USERNAME = _env("QB_USERNAME", "admin")
 QB_PASSWORD = _env("QB_PASSWORD")
 
 APP_NAME = _env("APP_NAME", "发种截图工具")
-VERSION = "2.5.2"
+VERSION = "2.5.3"

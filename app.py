@@ -193,9 +193,12 @@ MEDIA_KINDS = {"mediainfo": media_info.mediainfo_text,
 
 
 def media_text(real, kind):
-    """媒体信息按「路径 + 体积 + mtime」缓存在 /data/cache/media 下。"""
+    """媒体信息按「路径 + 体积 + mtime」缓存在 /data/cache/media 下。
+
+    文件名带版本号：报告格式随版本变化，升级后旧缓存不该继续生效。
+    """
     fid = shots.file_id(real)
-    cache = Path(config.CACHE_DIR) / "media" / fid / ("%s.txt" % kind)
+    cache = Path(config.CACHE_DIR) / "media" / fid / ("%s-%s.txt" % (kind, config.VERSION))
     if cache.is_file():
         return cache.read_text(encoding="utf-8")
     text = MEDIA_KINDS[kind](real)
