@@ -340,7 +340,7 @@ def api_auto():
             with ThreadPoolExecutor(max_workers=min(3, len(jobs))) as pool:
                 made = list(pool.map(_shot, jobs))
         else:
-            made = [_shot(t) for t, _ in jobs]
+            made = [_shot(job) for job in jobs]
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
     return jsonify(shots=made, cue_count=cue_total if image else len(plain_cues),
