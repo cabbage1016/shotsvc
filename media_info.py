@@ -257,12 +257,20 @@ def _video_desc(stream):
         else:
             parts.append("%.2f:1" % ar)
     profile = (stream.get("profile") or "").strip()
+    codec = (stream.get("codec_name") or "").lower()
     if profile:
         desc = profile if profile.lower().endswith("profile") else profile + " Profile"
         level = stream.get("level")
         try:
             if level not in (None, -99):
-                desc += " %d.%d" % (int(level) // 10, int(level) % 10)
+                lv = int(level)
+                # HEVC 的 general_level_idc = 30 × level，H.264 是 10 × level
+                if codec == "hevc":
+                    desc += " %.1f" % (lv / 30.0)
+                elif codec == "h264":
+                    desc += " %.1f" % (lv / 10.0)
+                else:
+                    desc += " %d" % lv
         except (TypeError, ValueError):
             pass
         parts.append(desc)
@@ -274,7 +282,8 @@ def _audio_desc(stream):
     layout = (stream.get("channel_layout") or "").strip()
     if layout:
         parts.append(layout.replace("(side)", "").replace("(back)", "")
-                     .replace("(wide)", "").replace("(Bitstream)", ""))
+                     .replace("(wide)", "").replace("(Bitstream)", "")
+                     .replace("mono", "1.0").replace("stereo", "2.0"))
     elif stream.get("channels"):
         ch = int(stream["channels"])
         parts.append({1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1"}.get(ch, "%d ch" % ch))
@@ -374,6 +383,15 @@ def bdinfo_text(path):
             return 0.0
 
     known = sum(br(s) for s in audios + subs)
+    # 容器里大多没有逐流码率：把「主片总码率 − 其余已知流」全归给分辨率最高的视频流，
+    # 其余视频流（PiP/花絮）没有实测值就留空，不编数字
+    vbits = [br(s) for s in videos]
+    if 0.0 in vbits and clip_bitrate:
+        rest = clip_bitrate - known - sum(vbits)
+        main_i = max(range(len(videos)),
+                     key=lambda i: (videos[i].get("width") or 0) * (videos[i].get("height") or 0))
+        if rest > 0 and not vbits[main_i]:
+            vbits[main_i] = rest
     disc_size, truncated = _disc_size(root)
     protection = _protection(root)
 
@@ -393,13 +411,9 @@ def bdinfo_text(path):
     lines += ["", "VIDEO:", ""]
     lines.append(_row(["Codec", "Bitrate", "Description"], [24, 20]))
     lines.append(_row(["-" * 5, "-" * 7, "-" * 11], [24, 20]))
-    for s in videos:
-        bit = br(s)
-        if not bit and len(videos) == 1:
-            bit = max(0.0, clip_bitrate - known)
-        lines.append(_row([_video_codec(s),
-                           "%s kbps" % "{:,}".format(int(round(bit / 1000))),
-                           _video_desc(s)], [24, 20]))
+    for s, bit in zip(videos, vbits):
+        kbps = "-" if not bit else "%s kbps" % "{:,}".format(int(round(bit / 1000)))
+        lines.append(_row([_video_codec(s), kbps, _video_desc(s)], [24, 20]))
 
     if audios:
         lines += ["", "AUDIO:", ""]
