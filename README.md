@@ -100,6 +100,19 @@ docker compose up -d --build
 
 首次构建约 2–3 分钟（要装 ffmpeg 和中文字体）。
 
+### 在服务器上迭代
+
+把仓库放在服务器上，改完就地重建，不用回本地打包：
+
+```bash
+cd /srv/shotsvc
+git pull
+docker compose up -d --build     # 用源码构建，覆盖同名 image
+```
+
+想用发布好的镜像就 `docker compose pull && docker compose up -d`。
+`.env` 里 `SHOTSVC_IMAGE` 决定 tag，密码、挂载目录也都在这个文件里（不进版本库）。
+
 ### 镜像说明
 
 | 项目 | 值 |
