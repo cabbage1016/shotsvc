@@ -108,7 +108,6 @@
         <label class="meta" title="打包 zip 时一并附上 MediaInfo / BDInfo 文本">
           <input type="checkbox" id="zipMedia"> 带媒体信息
         </label>
-        <button id="btnRefresh" class="ghost" title="重新抽缩略图">重抽缩略图</button>
       </div>
       <div class="row">
         <input id="tInput" type="number" step="0.1" min="0" style="width:110px" placeholder="秒">
@@ -118,7 +117,11 @@
     </div>
 
     <div class="card" id="thumbCard" style="display:none">
-      <div class="meta" style="margin-bottom:8px">缩略图时间轴（点击选点）</div>
+      <div class="meta" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+        <span>缩略图时间轴（点击选点）</span>
+        <span style="flex:1"></span>
+        <button id="btnThumbs" class="ghost">抽缩略图</button>
+      </div>
       <div id="strip"></div>
     </div>
 
@@ -239,16 +242,29 @@ async function pick(path, el){
 
   document.getElementById('results').innerHTML = '';
   document.getElementById('thumbCard').style.display='block';
-  await loadThumbs(false);
+  // 缩略图要解关键帧，只取媒体信息/打包时没必要抽，等用户点了再抽
+  cur.thumbsLoaded = false;
+  document.getElementById('btnThumbs').textContent = '抽缩略图';
+  document.getElementById('strip').innerHTML =
+    '<span class="meta">还没抽缩略图。只取媒体信息不需要它；要按画面选点再点右上角「抽缩略图」，4K 原盘首次约 5–10 秒。</span>';
 }
 
 async function loadThumbs(force){
+  const btn = document.getElementById('btnThumbs');
+  btn.disabled = true;
+  btn.textContent = '抽图中…';
   document.getElementById('strip').innerHTML = '<span class="meta">正在抽缩略图…（首次约 10 秒）</span>';
   try{
     const t = await api('/api/thumbs', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({path: cur.path, force: !!force})});
     renderStrip(t.thumbnails);
-  }catch(e){ document.getElementById('strip').textContent = '抽图失败：' + e.message; }
+    if(cur) cur.thumbsLoaded = true;
+    btn.textContent = '重抽缩略图';
+  }catch(e){
+    document.getElementById('strip').textContent = '抽图失败：' + e.message;
+    btn.textContent = force ? '重抽缩略图' : '抽缩略图';
+  }
+  btn.disabled = false;
 }
 
 function renderStrip(items){
@@ -315,7 +331,9 @@ document.getElementById('btnAt').onclick = async ()=>{
   }catch(e){ toast('失败：'+e.message); }
 };
 
-document.getElementById('btnRefresh').onclick = ()=>{ if(cur) loadThumbs(true); };
+document.getElementById('btnThumbs').onclick = ()=>{
+  if(cur) loadThumbs(!!cur.thumbsLoaded);   // 第二次点才是「重抽」
+};
 
 document.getElementById('btnZip').onclick = async ()=>{
   if(!cur) return;
