@@ -261,7 +261,7 @@ def make_shot(path, t, si=None, image_sub=False, video_size=None):
     name = "%07.2f_%s.jpg" % (t, tag)
     out = outdir / name
     if out.exists():
-        return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t,
+        return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t, "path": str(out),
                 "size": out.stat().st_size, "has_sub": si is not None, "cached": True}
     link = _ffmpeg_link(path, fid)
 
@@ -292,7 +292,7 @@ def make_shot(path, t, si=None, image_sub=False, video_size=None):
     if not out.exists():
         raise RuntimeError("截图失败")
 
-    return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t,
+    return {"url": "/cache/shots/%s/%s" % (fid, name), "time": t, "path": str(out),
             "size": out.stat().st_size, "has_sub": si is not None}
 
 

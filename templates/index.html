@@ -14,7 +14,7 @@
        font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
   header{display:flex;align-items:center;gap:10px;padding:12px 18px;
          border-bottom:1px solid var(--line);background:var(--panel)}
-  header h1{font-size:15px;margin:0;font-weight:600}
+  header h1{font-size:15px;margin:0;font-weight:600;white-space:nowrap}
   header .sp{flex:1}
   a{color:var(--accent);text-decoration:none}
   main{display:grid;grid-template-columns:340px 1fr;height:calc(100vh - 49px)}
@@ -30,28 +30,54 @@
   .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
         padding:14px 16px;margin-bottom:14px}
   .meta{color:var(--muted);font-size:13px}
+  .meta.bad{color:#ff7b72}
   .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
-  select,input[type=number]{background:#0e1116;color:var(--fg);
+  select,input[type=number],input[type=text]{background:#0e1116;color:var(--fg);
         border:1px solid var(--line);border-radius:6px;padding:7px 9px}
   button{background:var(--accent);color:#06121f;border:0;border-radius:6px;
          padding:8px 14px;font-weight:600;cursor:pointer}
   button.ghost{background:#232b36;color:var(--fg);font-weight:500}
-  button:disabled{opacity:.5;cursor:not-allowed}
+  button.small{padding:5px 10px;font-size:12px;font-weight:500}
+  button:disabled,select:disabled{opacity:.45;cursor:not-allowed}
+  #fname{font-weight:600;word-break:break-all}
+  #rootTag{max-width:42vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+           display:inline-block;vertical-align:bottom}
+  .tag{display:inline-block;background:#232b36;border-radius:4px;padding:1px 6px;
+       font-size:12px;color:var(--muted);margin-right:6px}
+  #thumbHead{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:var(--muted);font-size:13px}
+  #thumbHead .sp{flex:1}
   #strip{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px;min-height:80px}
   #strip img{height:76px;border-radius:3px;cursor:pointer;opacity:.75;
              border:2px solid transparent;flex:0 0 auto}
   #strip img:hover{opacity:1}
   #strip img.sel{border-color:var(--accent);opacity:1}
+  .rhead{display:none;align-items:center;gap:10px;margin:2px 0 10px;color:var(--muted);font-size:13px}
+  .rhead .sp{flex:1}
+  .rhead code{background:#0e1116;border:1px solid var(--line);border-radius:4px;
+              padding:2px 6px;font-size:12px;max-width:56%;overflow:hidden;
+              text-overflow:ellipsis;white-space:nowrap}
   #results{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+  #results.big{grid-template-columns:repeat(auto-fill,minmax(460px,1fr))}
   .shot{background:#0e1116;border:1px solid var(--line);border-radius:6px;overflow:hidden}
   .shot img{width:100%;display:block}
   .shot .b{padding:8px 10px;display:flex;justify-content:space-between;
-           align-items:center;font-size:12px;color:var(--muted)}
-  .empty{color:var(--muted);padding:30px;text-align:center}
-  .tag{display:inline-block;background:#232b36;border-radius:4px;padding:1px 6px;
-       font-size:12px;color:var(--muted);margin-right:6px}
+           align-items:center;font-size:12px;color:var(--muted);gap:8px}
+  .shot .acts{display:flex;gap:10px;flex:0 0 auto}
+  .empty{color:var(--muted);padding:26px;text-align:center;border:1px dashed var(--line);
+         border-radius:8px;margin-top:6px}
   #toast{position:fixed;right:18px;bottom:18px;background:#232b36;border:1px solid var(--line);
-         padding:10px 14px;border-radius:6px;display:none;max-width:420px}
+         padding:10px 14px;border-radius:6px;display:none;max-width:420px;z-index:60}
+  /* 分裂按钮 */
+  .split{position:relative;display:inline-flex}
+  .split>button:first-child{border-radius:6px 0 0 6px}
+  .split>button.caret{border-radius:0 6px 6px 0;padding:8px 7px;margin-left:1px;font-weight:400}
+  .menu{position:absolute;right:0;top:calc(100% + 6px);background:#232b36;
+        border:1px solid var(--line);border-radius:6px;padding:4px;min-width:210px;
+        display:none;z-index:30;box-shadow:0 10px 26px rgba(0,0,0,.45)}
+  .menu.show{display:block}
+  .menu div{padding:8px 10px;border-radius:4px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .menu div:hover{background:#2d3644}
+  /* 媒体信息弹窗 */
   #mediaModal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;
               align-items:center;justify-content:center;padding:20px;z-index:50}
   #mediaModal .mm{background:var(--panel);border:1px solid var(--line);border-radius:8px;
@@ -65,12 +91,18 @@
   #mmBody{margin:0;padding:14px;overflow:auto;white-space:pre;flex:1;
           font:12px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--fg)}
   footer{color:var(--muted);font-size:12px;padding:8px 20px;border-top:1px solid var(--line)}
+  @media (max-width:900px){
+    main{grid-template-columns:1fr;height:auto}
+    #side{max-height:38vh;border-right:0;border-bottom:1px solid var(--line)}
+    #content{padding:12px}
+    #rootTag{max-width:40vw}
+  }
 </style>
 </head>
 <body>
 <header>
   <h1>{{ app_name }}</h1>
-  <span class="tag" id="verTag">v{{ version }}</span>
+  <span class="tag">v{{ version }}</span>
   <span class="tag" id="rootTag"></span>
   <span class="sp"></span>
   <span class="tag" id="qbTag" style="display:none"></span>
@@ -79,16 +111,17 @@
 
 <main>
   <div id="side">
-    <input id="q" placeholder="搜索文件名…">
+    <input id="q" placeholder="搜索文件名（空格分隔多个关键词）">
     <div id="files"></div>
   </div>
 
   <div id="content">
     <div class="card" id="panel" style="display:none">
-      <div id="fname" style="font-weight:600"></div>
+      <div id="fname"></div>
       <div class="meta" id="fmeta" style="margin-top:6px"></div>
+
       <div class="row">
-        <label class="meta">字幕轨
+        <label class="meta" title="「自动」会优先挑中文文本轨，挑不到就用第一条文本轨">字幕
           <select id="subSel"></select>
         </label>
         <label class="meta">张数
@@ -96,42 +129,60 @@
             <option>1</option><option selected>3</option><option>4</option><option>5</option>
           </select>
         </label>
-        <label class="meta" title="这几张会烧录字幕轨（自动吸附到有台词的时刻）">带字幕
+        <label class="meta" title="这几张会烧录字幕（自动吸附到有台词的时刻）">其中带字幕
           <select id="subNSel" style="width:64px">
             <option selected>0</option><option>1</option><option>2</option>
             <option>3</option><option>4</option><option>5</option>
           </select>
         </label>
         <button id="btnAuto">自动出图</button>
-        <button id="btnMedia" class="ghost">媒体信息</button>
-        <button id="btnZip" class="ghost">打包 zip</button>
-        <label class="meta" title="打包 zip 时一并附上 MediaInfo / BDInfo 文本">
-          <input type="checkbox" id="zipMedia"> 带媒体信息
-        </label>
       </div>
+
       <div class="row">
-        <input id="tInput" type="number" step="0.1" min="0" style="width:110px" placeholder="秒">
-        <span class="meta" id="tHuman">--:--:--</span>
+        <input id="tInput" type="text" style="width:130px" placeholder="mm:ss 或 1:23:45">
+        <span class="meta" id="tHuman">总长 --:--:--</span>
         <button id="btnAt" class="ghost">按此时间出图</button>
+        <span class="sp" style="flex:1"></span>
+        <button id="btnMedia" class="ghost">媒体信息</button>
+        <span class="split">
+          <button id="btnZip" class="ghost">打包 zip</button>
+          <button id="btnZipMore" class="caret ghost" title="打包选项">▾</button>
+          <div class="menu" id="zipMenu">
+            <div id="zipPlain">下载截图 zip</div>
+            <div id="zipWithMedia">下载 zip（含 MediaInfo / BDInfo）</div>
+          </div>
+        </span>
       </div>
     </div>
 
     <div class="card" id="thumbCard" style="display:none">
-      <div class="meta" style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+      <div id="thumbHead">
         <span>缩略图时间轴（点击选点）</span>
-        <span style="flex:1"></span>
-        <button id="btnThumbs" class="ghost">抽缩略图</button>
+        <span class="sp"></span>
+        <select id="thumbCount" class="small" style="padding:5px 8px;font-size:12px">
+          <option>12</option><option selected>24</option><option>36</option>
+        </select>
+        <button id="btnThumbs" class="ghost small">抽缩略图</button>
       </div>
       <div id="strip"></div>
     </div>
 
+    <div class="rhead" id="resultsHead">
+      <span id="resultsTitle">已生成 0 张</span>
+      <span class="sp"></span>
+      <code id="cachePath" title="截图缓存目录"></code>
+      <button id="btnDensity" class="ghost small">大图</button>
+    </div>
     <div id="results"></div>
+    <div class="empty" id="resultsHint" style="display:none">
+      点「自动出图」一次生成多张；想指定某一刻，在上面填时间后点「按此时间出图」。
+    </div>
     <div class="empty" id="hint">从左侧选一个视频开始</div>
   </div>
 </main>
 
 <footer>
-  截图生成在服务端缓存目录，点击缩略图预览图上的「下载」保存单张，或「打包 zip」一次取全部。
+  截图与媒体信息都生成在服务端缓存目录，可直接下载或复制路径。
 </footer>
 <div id="toast"></div>
 
@@ -154,6 +205,7 @@
 
 <script>
 let cur = null;
+const metaCache = {};
 
 function toast(msg, ms=3600){
   const t = document.getElementById('toast');
@@ -172,22 +224,62 @@ async function api(path, opts){
   if(!r.ok) throw new Error(j.error || ('HTTP '+r.status));
   return j;
 }
+async function copyText(text){
+  try{
+    if(navigator.clipboard && window.isSecureContext){
+      await navigator.clipboard.writeText(text);
+    }else{
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      document.execCommand('copy'); ta.remove();
+    }
+    toast('已复制：' + text);
+  }catch(e){ toast('复制失败，请手动选择'); }
+}
+function relTime(ts){
+  const s = Date.now()/1000 - ts;
+  if(s < 3600) return Math.max(1, Math.round(s/60)) + ' 分钟前';
+  if(s < 86400) return Math.round(s/3600) + ' 小时前';
+  const d = Math.round(s/86400);
+  return d < 30 ? d + ' 天前' : new Date(ts*1000).toLocaleDateString();
+}
+function parseTime(v){
+  v = (v || '').trim().replace(/：/g, ':');
+  if(!v) return null;
+  const parts = v.split(':');
+  if(parts.length > 3) return null;
+  const nums = parts.map(x=>Number(x));
+  if(nums.some(n=>!isFinite(n) || n < 0)) return null;
+  let sec = 0;
+  for(const n of nums) sec = sec*60 + n;
+  return sec;
+}
+function norm(s){
+  return String(s).toLowerCase().replace(/[._\-\[\]()（）【】\s]+/g,' ').trim();
+}
 
 async function boot(){
   try{
     const info = await api('/api/info');
-    document.getElementById('rootTag').textContent =
-      info.roots.length > 1 ? (info.roots.length + ' 个目录') : info.roots[0];
-    document.getElementById('rootTag').title = info.roots.join('\n');
+    const tag = document.getElementById('rootTag');
+    tag.textContent = info.roots.length > 1 ? (info.roots.length + ' 个目录') : info.roots[0];
+    tag.title = info.roots.join('\n');
     if(info.qb_url){
       const q = document.getElementById('qbTag');
       q.style.display='inline-block';
       q.innerHTML = '<a href="'+info.qb_url+'" target="_blank">qBittorrent</a>';
     }
     document.getElementById('nSel').value = info.default_shots;
+    const tc = document.getElementById('thumbCount');
+    if(![...tc.options].some(o=>String(o.value) === String(info.thumb_count))){
+      const o = document.createElement('option');
+      o.value = o.textContent = info.thumb_count;
+      tc.appendChild(o);
+    }
+    tc.value = info.thumb_count;
     if(info.media && !info.media.mediainfo && !info.media.bdinfo){
       document.getElementById('btnMedia').style.display = 'none';
-      document.getElementById('zipMedia').parentElement.style.display = 'none';
     }
     loadFiles();
   }catch(e){ toast('初始化失败：'+e.message); }
@@ -198,71 +290,123 @@ async function loadFiles(){
   window.allFiles = j.files || [];
   renderFiles();
 }
+
 function renderFiles(){
-  const q = document.getElementById('q').value.trim().toLowerCase();
+  const q = document.getElementById('q').value;
+  const tokens = norm(q).split(' ').filter(Boolean);
+  const multiRoot = new Set((window.allFiles||[]).map(f=>f.root)).size > 1;
+  const list = (window.allFiles||[]).filter(f=>{
+    const n = norm(f.name);
+    return tokens.every(t=>n.includes(t));
+  });
   const box = document.getElementById('files');
-  const list = (window.allFiles||[]).filter(f => !q || f.name.toLowerCase().includes(q));
   box.innerHTML = list.map(f =>
-    `<div class="file" data-path="${encodeURIComponent(f.path)}">
+    `<div class="file" data-path="${encodeURIComponent(f.path)}" data-size="${f.size_h}"
+          data-root="${multiRoot ? f.root : ''}" data-mtime="${f.mtime}">
        <div class="n">${f.name}</div>
-       <div class="m">${f.size_h} · ${f.root}</div>
-     </div>`).join('') || '<div class="empty">没有匹配的视频</div>';
+       <div class="m">${f.size_h} · ${relTime(f.mtime)}${multiRoot ? ' · '+f.root : ''}</div>
+     </div>`).join('') || '<div class="empty" style="padding:18px">没有匹配的视频</div>';
   box.querySelectorAll('.file').forEach(el=>{
     el.onclick = ()=> pick(decodeURIComponent(el.dataset.path), el);
   });
+  enrichMeta();
+}
+
+/** 列表里逐条补时长/分辨率：走 /api/probe（服务端有缓存），并发 3 */
+function enrichMeta(){
+  const items = [...document.querySelectorAll('.file')].slice(0, 120);
+  let i = 0;
+  const run = async ()=>{
+    while(i < items.length){
+      const el = items[i++];
+      const path = decodeURIComponent(el.dataset.path);
+      let info = metaCache[path];
+      if(!info){
+        try{ info = await api('/api/probe?path=' + encodeURIComponent(path)); }
+        catch(e){ continue; }
+        metaCache[path] = info;
+      }
+      const m = el.querySelector('.m');
+      if(!m || !info.duration) continue;
+      const bits = [el.dataset.size, hhmmss(info.duration)];
+      if(info.width) bits.push(info.width + '×' + info.height);
+      if(el.dataset.root) bits.push(el.dataset.root);
+      m.textContent = bits.join(' · ');
+    }
+  };
+  Promise.all([run(), run(), run()]);
 }
 
 async function pick(path, el){
   document.querySelectorAll('.file').forEach(x=>x.classList.remove('active'));
   if(el) el.classList.add('active');
-  cur = {path};
+  cur = {path, shots: [], thumbsLoaded: false, cacheDir: ''};
   document.getElementById('hint').style.display='none';
   document.getElementById('panel').style.display='block';
   document.getElementById('fname').textContent = path.split('/').pop();
+  document.getElementById('fname').title = path;
   document.getElementById('fmeta').textContent = '读取中…';
+  document.getElementById('results').innerHTML = '';
+  renderShots();
 
   const p = await api('/api/probe?path=' + encodeURIComponent(path));
+  metaCache[path] = p;
   cur.duration = p.duration;
   document.getElementById('fmeta').innerHTML =
     `<span class="tag">${(p.vcodec||'?').toUpperCase()} ${p.width}×${p.height}</span>` +
     `<span class="tag">${p.pix_fmt||''}</span><span class="tag">${p.size_h}</span>` +
     `<span class="tag">${hhmmss(p.duration)}</span>` +
     `<span class="tag">字幕 ${p.subs.length} 条</span>`;
-  document.getElementById('tInput').max = p.duration;
-  document.getElementById('tInput').value = Math.round(p.duration/2);
-  document.getElementById('tHuman').textContent = hhmmss(p.duration/2);
 
   const sel = document.getElementById('subSel');
-  sel.innerHTML = '<option value="-1">无字幕</option>' + (p.subs||[]).map(s=>{
-    const kind = s.text ? '' : (s.image ? '（图形字幕）' : '');
-    const label = `${s.lang||'?'}${s.title?' · '+s.title:''}${kind}`;
-    return `<option value="${s.si}">${label}</option>`;
-  }).join('');
-  sel.value = '-1';   // 默认不带字幕；带字幕张数 > 0 时后端会自动挑轨
+  sel.innerHTML = '<option value="-1">无字幕</option>' +
+    '<option value="auto" disabled>自动（中文字幕优先）</option>' +
+    (p.subs||[]).map(s=>{
+      const kind = s.text ? '' : (s.image ? '（图形字幕）' : '');
+      return `<option value="${s.si}">${s.lang||'?'}${s.title?' · '+s.title:''}${kind}</option>`;
+    }).join('');
+  if((p.subs||[]).length) sel.querySelector('option[value="auto"]').disabled = false;
+  sel.value = '-1';
+  syncSubCount();
 
-  document.getElementById('results').innerHTML = '';
+  const mid = Math.round(p.duration/2);
+  document.getElementById('tInput').value = hhmmss(mid);
+  const th = document.getElementById('tHuman');
+  th.textContent = '总长 ' + hhmmss(p.duration);
+  th.classList.remove('bad');
+
   document.getElementById('thumbCard').style.display='block';
-  // 缩略图要解关键帧，只取媒体信息/打包时没必要抽，等用户点了再抽
-  cur.thumbsLoaded = false;
   document.getElementById('btnThumbs').textContent = '抽缩略图';
   document.getElementById('strip').innerHTML =
-    '<span class="meta">还没抽缩略图。只取媒体信息不需要它；要按画面选点再点右上角「抽缩略图」，4K 原盘首次约 5–10 秒。</span>';
+    '<span class="meta">还没抽缩略图。只取媒体信息或用「按此时间出图」不需要它。</span>';
+}
+
+function syncSubCount(){
+  const on = document.getElementById('subSel').value !== '-1';
+  const nsel = document.getElementById('nSel');
+  const sc = document.getElementById('subNSel');
+  sc.disabled = !on;
+  if(!on){ sc.value = '0'; return; }
+  if(parseInt(sc.value) === 0) sc.value = nsel.value;      // 选了字幕轨，默认全带
+  if(parseInt(sc.value) > parseInt(nsel.value)) sc.value = nsel.value;
 }
 
 async function loadThumbs(force){
   const btn = document.getElementById('btnThumbs');
   btn.disabled = true;
+  const old = btn.textContent;
   btn.textContent = '抽图中…';
-  document.getElementById('strip').innerHTML = '<span class="meta">正在抽缩略图…（首次约 10 秒）</span>';
+  document.getElementById('strip').innerHTML = '<span class="meta">正在抽缩略图…</span>';
   try{
     const t = await api('/api/thumbs', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({path: cur.path, force: !!force})});
+      body: JSON.stringify({path: cur.path, force: !!force,
+                            count: parseInt(document.getElementById('thumbCount').value)})});
     renderStrip(t.thumbnails);
-    if(cur) cur.thumbsLoaded = true;
-    btn.textContent = '重抽缩略图';
+    cur.thumbsLoaded = true;
+    btn.textContent = '重抽';
   }catch(e){
     document.getElementById('strip').textContent = '抽图失败：' + e.message;
-    btn.textContent = force ? '重抽缩略图' : '抽缩略图';
+    btn.textContent = old;
   }
   btn.disabled = false;
 }
@@ -276,33 +420,62 @@ function renderStrip(items){
       strip.querySelectorAll('img').forEach(x=>x.classList.remove('sel'));
       img.classList.add('sel');
       const t = parseFloat(img.dataset.t);
-      document.getElementById('tInput').value = t;
-      document.getElementById('tHuman').textContent = hhmmss(t);
+      document.getElementById('tInput').value = hhmmss(t);
+      document.getElementById('tHuman').classList.remove('bad');
+      document.getElementById('tHuman').textContent = '总长 ' + hhmmss(cur && cur.duration || 0);
     };
   });
 }
 
 function subVal(){
   const v = document.getElementById('subSel').value;
-  return v === '-1' ? null : parseInt(v);
+  return v === 'auto' ? 'auto' : (v === '-1' ? null : parseInt(v));
 }
 
 function addShots(list){
+  if(!cur) return;
+  const seen = new Set(cur.shots.map(s=>s.url));
+  list.forEach(s=>{ if(!seen.has(s.url)) cur.shots.push(s); });
+  renderShots();
+}
+
+function renderShots(){
   const box = document.getElementById('results');
-  list.forEach(s=>{
-    const d = document.createElement('div');
-    d.className='shot';
-    d.innerHTML = `<a href="${s.url}" target="_blank"><img src="${s.url}"></a>
+  const list = cur ? [...cur.shots].sort((a,b)=>a.time-b.time) : [];
+  box.innerHTML = list.map(s=>`
+    <div class="shot">
+      <a href="${s.url}" target="_blank"><img src="${s.url}" loading="lazy"></a>
       <div class="b"><span>${hhmmss(s.time)} · ${(s.size/1024).toFixed(0)}KB</span>
-      <a href="${s.url}" download>下载</a></div>`;
-    box.prepend(d);
+        <span class="acts">
+          <a href="${s.url}" download>下载</a>
+          <a href="#" data-copy="${encodeURIComponent(s.path || '')}">路径</a>
+        </span>
+      </div>
+    </div>`).join('');
+  box.querySelectorAll('[data-copy]').forEach(a=>{
+    a.onclick = (ev)=>{
+      ev.preventDefault();
+      const p = decodeURIComponent(a.dataset.copy);
+      if(p) copyText(p); else toast('没有可复制的路径');
+    };
   });
+  document.getElementById('resultsHead').style.display = list.length ? 'flex' : 'none';
+  document.getElementById('resultsHint').style.display = (cur && !list.length) ? 'block' : 'none';
+  document.getElementById('resultsTitle').textContent = '已生成 ' + list.length + ' 张';
+  const cp = document.getElementById('cachePath');
+  if(cur && cur.cacheDir) cp.textContent = cur.cacheDir;
+  else if(list.length && list[0].path) cp.textContent = list[0].path.replace(/[^/\\]+$/, '');
+  else cp.textContent = '';
 }
 
 document.getElementById('q').oninput = renderFiles;
+document.getElementById('nSel').onchange = syncSubCount;
+document.getElementById('subSel').onchange = syncSubCount;
 document.getElementById('tInput').oninput = ()=>{
-  document.getElementById('tHuman').textContent =
-    hhmmss(parseFloat(document.getElementById('tInput').value)||0);
+  const th = document.getElementById('tHuman');
+  const ok = parseTime(document.getElementById('tInput').value) !== null;
+  th.classList.toggle('bad', !ok);
+  th.textContent = ok ? ('总长 ' + hhmmss(cur && cur.duration || 0)) : '格式不对，可填 90 / 1:30 / 1:23:45';
 };
 
 document.getElementById('btnAuto').onclick = async ()=>{
@@ -314,9 +487,10 @@ document.getElementById('btnAuto').onclick = async ()=>{
     const j = await api('/api/auto', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({path: cur.path, n: parseInt(document.getElementById('nSel').value),
                             si: subVal(), sub_count: sc})});
+    cur.cacheDir = j.cache_dir || '';
     addShots(j.shots);
-    toast(sc > 0
-      ? `已生成 ${j.shots.length} 张，其中 ${j.sub_count} 张带字幕（吸附台词）`
+    toast(j.sub_count > 0
+      ? `已生成 ${j.shots.length} 张，其中 ${j.sub_count} 张带字幕`
       : `已生成 ${j.shots.length} 张（不带字幕）`);
   }catch(e){ toast('失败：'+e.message); }
   btn.disabled = false; btn.textContent = '自动出图';
@@ -324,7 +498,9 @@ document.getElementById('btnAuto').onclick = async ()=>{
 
 document.getElementById('btnAt').onclick = async ()=>{
   if(!cur) return;
-  const t = parseFloat(document.getElementById('tInput').value)||0;
+  let t = parseTime(document.getElementById('tInput').value);
+  if(t === null){ toast('时间格式不对，可填 90 / 1:30 / 1:23:45'); return; }
+  if(cur.duration) t = Math.min(t, Math.max(0, cur.duration - 0.2));
   try{
     addShots([await api('/api/shot', {method:'POST', headers:{'Content-Type':'application/json'},
       body: JSON.stringify({path: cur.path, time: t, si: subVal()})})]);
@@ -332,23 +508,45 @@ document.getElementById('btnAt').onclick = async ()=>{
 };
 
 document.getElementById('btnThumbs').onclick = ()=>{
-  if(cur) loadThumbs(!!cur.thumbsLoaded);   // 第二次点才是「重抽」
+  if(cur) loadThumbs(!!cur.thumbsLoaded);
+};
+document.getElementById('thumbCount').onchange = ()=>{
+  if(cur && cur.thumbsLoaded) loadThumbs(true);
 };
 
-document.getElementById('btnZip').onclick = async ()=>{
+document.getElementById('btnDensity').onclick = ()=>{
+  const r = document.getElementById('results');
+  const big = r.classList.toggle('big');
+  document.getElementById('btnDensity').textContent = big ? '紧凑' : '大图';
+};
+
+/* ---------- 打包 zip ---------- */
+const zipMenu = document.getElementById('zipMenu');
+document.getElementById('btnZipMore').onclick = (ev)=>{
+  ev.stopPropagation();
+  zipMenu.classList.toggle('show');
+};
+document.addEventListener('click', ()=> zipMenu.classList.remove('show'));
+
+async function doZip(withMedia){
   if(!cur) return;
+  zipMenu.classList.remove('show');
   try{
     const r = await fetch('/api/zip', {method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({path: cur.path,
-                            with_media: document.getElementById('zipMedia').checked})});
+      body: JSON.stringify({path: cur.path, with_media: !!withMedia})});
     if(!r.ok){ const j = await r.json().catch(()=>({})); throw new Error(j.error||('HTTP '+r.status)); }
     const b = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = 'shots.zip'; a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+    if(withMedia) toast('已打包，含媒体信息文本');
   }catch(e){ toast('失败：'+e.message); }
-};
+}
+document.getElementById('btnZip').onclick = ()=> doZip(false);
+document.getElementById('zipPlain').onclick = ()=> doZip(false);
+document.getElementById('zipWithMedia').onclick = ()=> doZip(true);
 
-/* ---------- 媒体信息（MediaInfo / BDInfo） ---------- */
+/* ---------- 媒体信息弹窗 ---------- */
 let mmData = {texts:{}, errors:{}};
 let mmKind = 'mediainfo';
 
@@ -362,19 +560,15 @@ function mmRender(){
     b.disabled = !mmData.texts[b.dataset.k] && !mmData.errors[b.dataset.k];
   });
 }
-
 document.querySelectorAll('.mm-tabs button').forEach(b=>{
   b.onclick = ()=>{ mmKind = b.dataset.k; mmRender(); };
 });
-
 function mmClose(){ document.getElementById('mediaModal').style.display = 'none'; }
 
 document.getElementById('btnMedia').onclick = async ()=>{
   if(!cur) return;
-  document.getElementById('mmTitle').textContent =
-    '媒体信息 · ' + cur.path.split('/').pop();
-  document.getElementById('mmBody').textContent =
-    '读取中…（MediaInfo 通常 <1 秒；原盘 BDInfo 需读盘结构，几秒）';
+  document.getElementById('mmTitle').textContent = '媒体信息 · ' + cur.path.split('/').pop();
+  document.getElementById('mmBody').textContent = '读取中…（MediaInfo 通常 <1 秒；原盘 BDInfo 几秒）';
   document.getElementById('mediaModal').style.display = 'flex';
   mmData = {texts:{}, errors:{}};
   try{
@@ -387,30 +581,28 @@ document.getElementById('btnMedia').onclick = async ()=>{
     document.getElementById('mmBody').textContent = '失败：' + e.message;
   }
 };
-
 document.getElementById('mmClose').onclick = mmClose;
 document.getElementById('mediaModal').onclick = (ev)=>{
   if(ev.target.id === 'mediaModal') mmClose();
 };
-document.addEventListener('keydown', (ev)=>{ if(ev.key === 'Escape') mmClose(); });
-
-document.getElementById('mmCopy').onclick = async ()=>{
+document.addEventListener('keydown', (ev)=>{
+  if(ev.key === 'Escape') mmClose();
+  const tag = (ev.target.tagName || '').toUpperCase();
+  if(['INPUT','SELECT','TEXTAREA'].includes(tag)) return;
+  if(ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+  const list = [...document.querySelectorAll('.file')];
+  if(!list.length) return;
+  const idx = list.findIndex(el=>el.classList.contains('active'));
+  const next = ev.key === 'ArrowDown' ? Math.min(list.length-1, idx+1)
+                                      : Math.max(0, idx-1);
+  ev.preventDefault();
+  list[next].click();
+  list[next].scrollIntoView({block:'nearest'});
+});
+document.getElementById('mmCopy').onclick = ()=>{
   const txt = mmData.texts[mmKind];
-  if(!txt){ toast('当前没有可复制的内容'); return; }
-  try{
-    if(navigator.clipboard && window.isSecureContext){
-      await navigator.clipboard.writeText(txt);
-    }else{
-      // 纯 HTTP 下没有 clipboard API，用临时 textarea 兜底
-      const ta = document.createElement('textarea');
-      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
-      document.body.appendChild(ta); ta.select();
-      document.execCommand('copy'); ta.remove();
-    }
-    toast('已复制 ' + mmKind + ' 文本');
-  }catch(e){ toast('复制失败，请手动选择文本复制'); }
+  if(txt) copyText(txt); else toast('当前没有可复制的内容');
 };
-
 document.getElementById('mmDl').onclick = ()=>{
   const txt = mmData.texts[mmKind];
   if(!txt){ toast('当前没有可下载的内容'); return; }

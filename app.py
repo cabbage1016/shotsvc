@@ -241,18 +241,32 @@ def api_thumbs():
     return jsonify(data)
 
 
+def pick_sub(subs):
+    """要带字幕但没指定轨道时挑一条：中文文本轨 > 第一条文本轨 > 第一条字幕轨。"""
+    if not subs:
+        return None
+    zh = next((s for s in subs if s.get("text")
+               and str(s.get("lang") or "").lower()[:3] in ("chi", "zho")), None)
+    first_text = next((s for s in subs if s.get("text")), None)
+    return zh or first_text or subs[0]
+
+
 @app.route("/api/shot", methods=["POST"])
 @login_required
 def api_shot():
     body = request.get_json(force=True, silent=True) or {}
     real = resolve_video(body.get("path"))
-    si = body.get("si")
-    si = None if si in (None, "", -1, "-1", "none") else int(si)
+    raw_si = body.get("si")
+    auto = raw_si == "auto"
+    si = None if raw_si in (None, "", -1, "-1", "none", "auto") else int(raw_si)
     try:
         t = float(body.get("time") or 0)
     except (TypeError, ValueError):
         return jsonify(error="时间格式不对"), 400
     info = cached_probe(real)
+    if auto:
+        pick = pick_sub([s for s in info["subs"] if s])
+        si = pick["si"] if pick else None
     sub = next((x for x in info["subs"] if x["si"] == si), None) if si is not None else None
     image = bool(sub and sub.get("image"))
     try:
@@ -267,8 +281,9 @@ def api_shot():
 def api_auto():
     body = request.get_json(force=True, silent=True) or {}
     real = resolve_video(body.get("path"))
-    si = body.get("si")
-    si = None if si in (None, "", -1, "-1", "none") else int(si)
+    raw_si = body.get("si")
+    auto = raw_si == "auto"
+    si = None if raw_si in (None, "", -1, "-1", "none", "auto") else int(raw_si)
     n = int(body.get("n") or config.DEFAULT_SHOT_COUNT)
     n = max(1, min(20, n))
     try:
@@ -276,18 +291,16 @@ def api_auto():
     except (TypeError, ValueError):
         sc = 0
     sc = max(0, min(n, sc))
+    if auto and sc == 0:
+        sc = 1                          # 选了「自动」至少留一张带字幕
 
     info = cached_probe(real)
     duration = info["duration"]
     subs = [s for s in info["subs"] if s]
 
-    # 要带字幕但没选轨时，自动挑一条：中文文本轨 > 第一条文本轨 > 第一条字幕轨
-    if sc > 0 and si is None and subs:
-        zh = next((s for s in subs if s.get("text")
-                   and str(s.get("lang") or "").lower()[:3] in ("chi", "zho")), None)
-        first_text = next((s for s in subs if s.get("text")), None)
-        pick = zh or first_text or subs[0]
-        si = pick["si"]
+    if sc > 0 and si is None:
+        pick = pick_sub(subs)
+        si = pick["si"] if pick else None
     sub = next((x for x in subs if x["si"] == si), None) if si is not None else None
     image = bool(sc > 0 and sub and sub.get("image"))
     size = (info.get("width"), info.get("height"))
@@ -331,7 +344,8 @@ def api_auto():
     except Exception as exc:                       # noqa: BLE001
         return jsonify(error=str(exc)), 500
     return jsonify(shots=made, cue_count=cue_total if image else len(plain_cues),
-                   duration=duration, image_sub=image, sub_count=sc)
+                   duration=duration, image_sub=image, sub_count=sc,
+                   cache_dir=str(Path(config.CACHE_DIR) / "shots" / shots.file_id(real)))
 
 
 @app.route("/api/zip", methods=["POST"])
