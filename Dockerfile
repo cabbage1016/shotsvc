@@ -19,7 +19,7 @@ WORKDIR /app
 COPY requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
-COPY config.py shots.py app.py /app/
+COPY *.py /app/
 COPY templates /app/templates
 
 # /data 放密码与缓存，建议挂载出来
